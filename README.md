@@ -47,9 +47,9 @@ builds the components (`Neuron.soma_class`, `arbors_class`, `spines_class`, `Arb
 
 ## Documentation
 <https://smorph.readthedocs.io/>: the overview of the file format and the API reference, with one version per release
-(`stable` is the latest release). Read the Docs builds a preview for every pull request. The documentation is built
-with Sphinx and the [OBI theme](https://github.com/openbraininstitute/obi-sphinx-theme) from [docs/](docs); the API
-reference comes from the docstrings, and the generated pages are not committed. To build it locally:
+(`stable` is the latest release). The documentation is built with Sphinx and the
+[OBI theme](https://github.com/openbraininstitute/obi-sphinx-theme) from [docs/](docs); the API reference comes
+from the docstrings, and the generated pages are not committed. To build it locally:
 ```bash
 pip install -e ".[docs]"
 python -m sphinx -b html docs docs/_build/html     # then open docs/_build/html/index.html

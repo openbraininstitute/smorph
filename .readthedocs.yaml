@@ -1,6 +1,6 @@
 # Read the Docs, configuration version 2. The documentation is that of docs/ (docs/conf.py).
-# Read the Docs builds `latest` (the default branch), a version for every release tag, and a preview for every pull
-# request. Turn on "Build pull requests for this project" in the project settings.
+# Read the Docs builds `latest` (the default branch) and a version for every release tag. CI builds the documentation in
+# strict mode on every pull request (tox -e docs).
 version: 2
 build:
   os: ubuntu-24.04
