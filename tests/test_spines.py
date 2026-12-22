@@ -21,53 +21,51 @@ def test_collection(neuron):
         spines[3]
 
 
-def test_table(neuron):
-    table = neuron.spines.table
-    assert list(table["type"]) == ["mushroom", "slender", "stubby"]
-    assert table["type"].dtype.kind == "U"
-    assert list(table["type_letter"]) == ["m", "l", "s"]
-    np.testing.assert_array_equal(table["valid"], [True, False, True])
-    assert list(table["invalidity"]) == ["valid", "no_mesh", "valid"]
-    np.testing.assert_array_equal(table["invalidity_code"], [0, 1, 0])
+def test_the_properties_of_the_spines(neuron):
+    spines = neuron.spines
+    assert list(spines.types) == ["mushroom", "slender", "stubby"]
+    assert spines.types.dtype.kind == "U"
+    assert list(spines.type_letters) == ["m", "l", "s"]
+    np.testing.assert_array_equal(spines.valid, [True, False, True])
+    assert list(spines.invalidities) == ["valid", "no_mesh", "valid"]
+    np.testing.assert_array_equal(spines.invalidity_codes, [0, 1, 0])
     # The number among the spines with a mesh, derived from the offsets.
-    np.testing.assert_array_equal(table["mesh_index"], [0, -1, 1])
+    np.testing.assert_array_equal(spines.mesh_indices, [0, -1, 1])
 
 
 def test_spine_record(neuron):
     spine = neuron.spines[0]
     assert (spine.type, spine.type_letter, spine.valid, spine.mesh_index) == ("mushroom", "m", True, 0)
     assert spine.morphology.number_terminals == 1
-    assert spine.bounds["obb/extents"][0] == pytest.approx(2.0)
+    assert spine.obb_extents[0] == pytest.approx(2.0)
     assert spine.flatness == pytest.approx(1.2)
     assert (spine.invalidity, spine.invalidity_code) == ("valid", 0)
     assert neuron.spines[1].invalidity == "no_mesh"
-    assert spine.record()["type"] == "mushroom"
 
 
 def test_a_spine_without_data_has_NaN_values(neuron):
     spine = neuron.spines[1]
     assert spine.morphology is None and spine.skeleton_reference_frame is None and spine.mesh is None
-    assert np.isnan(spine.bounds["obb/extents"]).all() and np.isnan(spine.bounds["aabb"]).all()
+    assert np.isnan(spine.obb_extents).all() and np.isnan(spine.aabb).all()
     assert np.isnan(spine.flatness) and np.isnan(spine.length)
     assert np.isnan(spine.aabb).all()
 
 
-def test_the_rows_of_the_groups(neuron):
+def test_the_attachment_of_the_spines(neuron):
     spine = neuron.spines[0]
-    assert spine.properties["type"] == "m" and spine.properties["invalidity"] == 0
-    assert set(spine.properties) == {"type", "invalidity"}
-    assert set(spine.attachment) == {
-        "afferent_section_id",
-        "afferent_section_pos",
-        "afferent_segment_id",
-        "afferent_segment_offset",
-        *(f"afferent_{kind}_{axis}" for kind in ("center", "surface") for axis in "xyz"),
-        "rotation_quaternion",
-    }
-    np.testing.assert_allclose(spine.attachment["rotation_quaternion"], [0, 0, 0, 1])
-    assert spine.attachment["afferent_section_id"] == 1
-    assert set(neuron.spines.properties) == {"type", "invalidity"}
-    np.testing.assert_array_equal(neuron.spines.attachment["afferent_section_id"], [1, -1, 2])
+    assert spine.type_letter == "m" and spine.invalidity_code == 0
+    np.testing.assert_allclose(spine.rotation_quaternion, [0, 0, 0, 1])
+    assert spine.afferent_section_id == 1
+    np.testing.assert_array_equal(neuron.spines.afferent_section_id, [1, -1, 2])
+
+
+def test_a_stored_value_is_read_one_way(neuron):
+    """Each value is an attribute of the spine and an array of the spines: the dictionaries of the rows and of the
+    groups are not public, so that one way is the API."""
+    for name in ("record", "properties", "attachment", "bounds"):
+        assert not hasattr(smorph.Spine, name), name
+    for name in ("table", "properties", "attachment"):
+        assert not hasattr(smorph.Spines, name), name
 
 
 def test_attachment_with_the_names_of_sonata(neuron):
@@ -119,10 +117,9 @@ def test_rotation_matrix():
 
 def test_bounds(neuron):
     spine = neuron.spines[0]
-    bounds = spine.bounds
-    np.testing.assert_allclose(bounds["aabb"], [0, 0, 0, 1, 2, 0])
-    np.testing.assert_allclose(bounds["obb/extents"], [2, 1, 0])
-    assert bounds["obb/axes"].shape == (3, 3)
+    np.testing.assert_allclose(spine.aabb, [0, 0, 0, 1, 2, 0])
+    np.testing.assert_allclose(spine.obb_extents, [2, 1, 0])
+    assert spine.obb_axes.shape == (3, 3)
     assert spine.length == pytest.approx(2.0)
     np.testing.assert_allclose(neuron.spines.lengths, [2.0, np.nan, 1.0])
 
@@ -231,10 +228,10 @@ def test_whole_groups(neuron):
 def test_the_stored_values_of_a_spine_are_properties(neuron):
     spines = neuron.spines
     spine = spines[0]
-    np.testing.assert_array_equal(spine.obb_extents, spine.bounds["obb/extents"])
+    np.testing.assert_array_equal(spine.obb_extents, spines.obb_extents[spine.index])
     assert spine.length == pytest.approx(2.0) == spine.obb_extents[0]
     np.testing.assert_allclose(spine.rotation, smorph.rotation_matrix(spine.rotation_quaternion))
-    np.testing.assert_allclose(spine.rotation_quaternion, spine.attachment["rotation_quaternion"])
+    np.testing.assert_allclose(spine.rotation_quaternion, spines.rotation_quaternions[spine.index])
     assert spine.path_distance_to_soma == pytest.approx(1.0) and spine.flatness == pytest.approx(1.2)
     # Every stored value of a spine is its row of the array of the spines with the plural name, read once.
     pairs = {name: member for name, member in vars(smorph.Spine).items() if isinstance(member, cached_property)}
@@ -251,12 +248,10 @@ def test_the_stored_values_of_a_spine_are_properties(neuron):
         array = getattr(spines, plural.get(name, name))
         for other in spines:
             np.testing.assert_array_equal(getattr(other, name), array[other.index], err_msg=name)
-    np.testing.assert_array_equal(spines.types, spines.table["type"])
+    np.testing.assert_array_equal(spines.types, [s.type for s in spines])
     np.testing.assert_array_equal(spines.valid, [s.valid for s in spines])
-    np.testing.assert_array_equal(spines.invalidities, spines.table["invalidity"])
-    np.testing.assert_array_equal(spines.mesh_indices, spines.table["mesh_index"])
-    np.testing.assert_array_equal(spines.rotation_quaternions, spines.attachment["rotation_quaternion"])
-    np.testing.assert_array_equal(spines.afferent_surface_z, spines.attachment["afferent_surface_z"])
+    np.testing.assert_array_equal(spines.invalidities, [s.invalidity for s in spines])
+    np.testing.assert_array_equal(spines.mesh_indices, [s.mesh_index for s in spines])
 
 
 # MorphIO ----------------------------------------------------------------------------------------------

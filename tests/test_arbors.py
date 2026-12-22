@@ -183,7 +183,7 @@ def test_the_cached_arrays_are_read_only(files):
             arbors.points[1, 0] = 999
         np.testing.assert_array_equal(arbors.points, before)
         assert arbors.points.copy().flags.writeable  # a copy is the way to change one
-        assert not n.soma.vertices.flags.writeable and not n.spines.table["valid"].flags.writeable
+        assert not n.soma.vertices.flags.writeable and not n.spines.valid.flags.writeable
         assert not n.spines[0].rotation_quaternion.flags.writeable
 
 
