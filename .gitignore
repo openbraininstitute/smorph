@@ -227,3 +227,6 @@ js/node_modules/
 
 # The local data of the notebooks and of the tests on real files
 data
+# Sphinx documentation: the build and the generated API pages
+docs/_build/
+docs/api/generated/

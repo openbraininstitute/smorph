@@ -35,6 +35,7 @@ jobs:
           - { env: py313, python: "3.13" }
           - { env: lint, python: "3.12" }
           - { env: check-packaging, python: "3.12" }
+          - { env: docs, python: "3.12" }
     steps:
       - uses: actions/checkout@v4
         with:

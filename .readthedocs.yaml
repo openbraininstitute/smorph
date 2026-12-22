@@ -1,0 +1,21 @@
+# Read the Docs, configuration version 2. The documentation is that of docs/ (docs/conf.py).
+# Read the Docs builds `latest` (the default branch), a version for every release tag, and a preview for every pull
+# request. Turn on "Build pull requests for this project" in the project settings.
+version: 2
+build:
+  os: ubuntu-24.04
+  tools:
+    python: "3.12"
+  jobs:
+    post_checkout:
+      # The version of smorph is the git tag (hatch-vcs): fetch the tags that a shallow clone lacks.
+      - git fetch --unshallow --tags || git fetch --tags
+python:
+  install:
+    - method: pip
+      path: .
+      extra_requirements:
+        - docs
+sphinx:
+  configuration: docs/conf.py
+  fail_on_warning: true

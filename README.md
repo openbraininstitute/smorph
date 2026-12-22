@@ -1,4 +1,5 @@
 # smorph
+[![Documentation Status](https://readthedocs.org/projects/smorph/badge/?version=latest)](https://smorph.readthedocs.io/)
 
 A minimal Python library to read skeletonized neuron morphologies with dendritic spines:
 `<prefix>.morph` (the soma and the arbors), `<prefix>.spines` (the spines) and `<prefix>.smorph`
@@ -44,6 +45,16 @@ To extend the readers, subclass them and set the class attributes through which 
 builds the components (`Neuron.soma_class`, `arbors_class`, `spines_class`, `Arbors.section_class`,
 `Spines.spine_class`), then open the files with `smorph.load(..., neuron_class=YourNeuron)`.
 
+## Documentation
+<https://smorph.readthedocs.io/>: the overview of the file format and the API reference, with one version per release
+(`stable` is the latest release). Read the Docs builds a preview for every pull request. The documentation is built
+with Sphinx and the [OBI theme](https://github.com/openbraininstitute/obi-sphinx-theme) from [docs/](docs); the API
+reference comes from the docstrings, and the generated pages are not committed. To build it locally:
+```bash
+pip install -e ".[docs]"
+python -m sphinx -b html docs docs/_build/html     # then open docs/_build/html/index.html
+tox -e docs                                        # the strict build of CI: a warning is an error
+```
 ## Checks
 
 Every check runs through [tox](tox.ini), with the versions of the tools pinned there, and CI runs the same
@@ -51,11 +62,12 @@ environments: a green `tox` locally is a green CI.
 
 ```bash
 pip install -e ".[dev]"                   # tox and tox-uv
-tox                                       # everything: py312, py313, lint, check-packaging
+tox                                       # everything: py312, py313, lint, check-packaging, docs
 tox -e py312                              # the tests on one Python (pytest arguments after --)
 tox -e lint                               # ruff format --check, ruff check, lint-imports, ty check
 tox -e format                             # formats the code and fixes what ruff can fix
 tox -e check-packaging                    # builds the wheel and the sdist: twine check, content, dependencies
+tox -e docs                               # builds the documentation, warnings as errors (needs the network)
 tox -e py312 -- tests/test_real_data.py                                   # on the real files of data/ (not tracked)
 SMORPH_TEST_DATA=/path/to/files tox -e py312 -- tests/test_real_data.py    # or on the files of another directory
 ```
