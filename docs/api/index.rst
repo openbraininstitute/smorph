@@ -52,22 +52,17 @@ Spines
    SkeletonReferenceFrameSection
    rotation_matrix
 
-Datasets of the spines
-----------------------
-
-These classes are returned by :attr:`Spines.meshes <smorph.Spines.meshes>`,
-:attr:`Spines.morphologies <smorph.Spines.morphologies>` and
-:attr:`Spines.skeleton_reference_frames <smorph.Spines.skeleton_reference_frames>`. They are not exported by the
-``smorph`` namespace.
+The groups of ``/spines`` that :class:`~smorph.Spines` returns, as :attr:`~smorph.Spines.meshes`,
+:attr:`~smorph.Spines.morphologies` and :attr:`~smorph.Spines.skeleton_reference_frames`:
 
 .. autosummary::
    :toctree: generated
    :nosignatures:
    :template: autosummary/tree.rst
 
-   _spines.SpineMeshes
-   _spines.SpineMorphologies
-   _spines.SpineSkeletonReferenceFrames
+   SpineMeshes
+   SpineMorphologies
+   SpineSkeletonReferenceFrames
 
 Constants
 ---------
