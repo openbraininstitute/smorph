@@ -57,8 +57,8 @@ tox -e docs                                        # the strict build of CI: a w
 ```
 ## Checks
 
-Every check runs through [tox](tox.ini), with the versions of the tools pinned there, and CI runs the same
-environments: a green `tox` locally is a green CI.
+Every check runs through [tox](tox.ini), and CI runs the same environments. The tools are not pinned: a new
+environment installs their latest release, so recreate the local ones (`tox -r`) to check with what CI uses.
 
 ```bash
 pip install -e ".[dev]"                   # tox and tox-uv

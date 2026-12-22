@@ -21,8 +21,7 @@ concurrency:
   group: ci-${{ github.ref }}
   cancel-in-progress: true
 
-# Every job runs one environment of tox.ini, with the versions pinned there: `tox -e <name>` runs the same
-# check locally.
+# Every job runs one environment of tox.ini: `tox -e <name>` runs the same check locally.
 jobs:
   tox:
     name: tox -e ${{ matrix.env }}
@@ -43,5 +42,5 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: ${{ matrix.python }}
-      - run: pip install tox==4.70.0 tox-uv==1.40.0
+      - run: pip install "tox>=4.70" "tox-uv>=1.40"
       - run: tox -e ${{ matrix.env }}

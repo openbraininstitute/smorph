@@ -34,7 +34,7 @@ dependencies = [
 morphio = [
     "morphio>=3.3",
 ]
-# tox runs every check with the versions pinned in tox.ini: `tox`, or `tox -e lint`.
+# tox runs every check, with the tools listed in tox.ini: `tox`, or `tox -e lint`.
 dev = [
     "smorph[morphio]",
     "tox>=4.70",
@@ -42,12 +42,12 @@ dev = [
     "pytest>=8",
 ]
 
-# The documentation (docs/): `pip install -e ".[docs]"`; `tox -e docs` and Read the Docs install this group. Pinned,
-# because a new Sphinx release can add warnings, which the strict build turns into errors.
+# The documentation (docs/): `pip install -e ".[docs]"`; `tox -e docs` and Read the Docs install this group. A new
+# Sphinx release can add warnings, which the strict build turns into errors: fix them then.
 docs = [
-    "sphinx==9.1.1",
-    "obi-sphinx-theme==2.0.4",
-    "pydata-sphinx-theme==0.25.0",
+    "sphinx>=9.1",
+    "obi-sphinx-theme>=2.0",
+    "pydata-sphinx-theme>=0.25",
 ]
 [project.urls]
 Homepage = "https://github.com/openbraininstitute/smorph"
