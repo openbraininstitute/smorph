@@ -27,53 +27,78 @@ RING_PLANE_TOLERANCE = 1e-3
 
 #: Every invariant that :func:`validate` checks, by identifier: its definition.
 INVARIANTS: dict[str, str] = {
-    "soma.mesh": "mesh/vertices is [V, 3], mesh/triangles is [T, 3] with T > 0, and every vertex index of a "
-    "triangle is below V.",
-    "arbors.rows": "diameters, profiles, ellipses, profile_status, perimeter and path_distances_from_section_start "
-    "have D = N - c rows (N those of points, c the samples of the soma contour: the offset of section 1), "
-    "section_branch has M (those of structure); diameters is [D, 3], profiles is [D, R, 3] and ellipses "
-    "is [D, 12].",
-    "arbors.sections": "Row 0 of structure is the soma (offset 0, type 1, parent -1) and section_branch[0] is "
-    "-1; the offsets never decrease and lie in [0, N]; every type is 0, 1, 2, 3 or 4, and only row 0 "
-    "has the type 1; the parent of every other section is an earlier section (0 for a root); "
-    "every section has the type of the root section of its arbor.",
-    "arbors.soma-contour": "The soma (row 0 of structure) holds the soma contour, as the .h5 morphology: its "
-    "samples have the diameter 0 (they have no row in the details, so there is no NaN for them).",
-    "arbors.profiles": "Every profile_status is 0, 1 or 2; a sample without a profile is NaN in profiles and "
-    "ellipses, a sample with one has no NaN there.",
-    "arbors.diameters": "diameters and path_distances_from_section_start have no NaN; the three diameters of a "
-    "sample without a profile are equal, and equal to the diameter of points (the node diameter); the mean of a "
-    "sample with a profile is not above its maximum (relative tolerance 1e-3, absolute 1e-4 µm).",
-    "spines.rows": "Every dataset of properties, attachment and meshes/bounds, and flatnesses, "
-    "path_distance_to_soma and euclidean_distance_to_soma of morphologies, has S rows; every other dataset of "
-    "morphologies has P rows. Every type is one of the letters u, m, t, b, s, f, l, x, and every invalidity "
-    "code names a reason.",
-    "spines.trees": "In morphologies, skeleton_reference_frames and meshes, structure has S root sections and a "
-    "root first; every parent is -1 or an earlier section of the same spine; the offsets never decrease within a "
-    "spine and lie within the data of the spine (the points, or its triangles). The data of the first spine of "
-    "morphologies and skeleton_reference_frames starts at row 0, and the spines follow each other. The face offset "
-    "of the root region of every spine is 0.",
-    "spines.regions": "Every type of a section of morphologies, every region of a point and every type of a "
-    "region of meshes is 0, 1, 2 or 3; the region of every point of morphologies is the type of its section. "
-    "A section of type 0 of morphologies is the only section of its spine and has one point, of NaN.",
-    "spines.diameters": "No diameter is negative, and a measured profile has minimum ≤ mean ≤ maximum (to a "
-    "relative tolerance of 1e-3 and an absolute tolerance of 1e-4 µm).",
-    "spines.profiles": "An ellipse has semi_major ≥ semi_minor, semi_major · semi_minor equal to the square of "
-    "half the diameter of its point (to 1 %), and a unit major axis perpendicular to the tangent; every point "
-    "of a profile is within 1e-3 µm of the plane of its profile (through its point, normal to its tangent).",
-    "spines.meshes": "vertex_offsets and triangle_offsets are offsets ([S + 1], from 0, never decreasing, to the "
-    "number of vertices and of triangles). Every vertex index of a triangle is below the number of vertices "
-    "of its spine. A spine without a triangle has one region, of type 0.",
-    "spines.boxes": "The axis-aligned box and the four datasets of the oriented box are NaN together; a box has "
-    "its minimum below its maximum; the axes of an oriented box are orthonormal and right-handed, and "
-    "obb/orientations is R(rotation_quaternion) · obb/axes.",
-    "spines.attachment": "afferent_section_id and afferent_segment_id are -1 together; afferent_section_pos, "
-    "afferent_segment_offset, afferent_center_x, afferent_center_y, afferent_center_z and "
-    "path_distance_to_soma are NaN exactly for those spines; afferent_surface_x, afferent_surface_y and "
-    "afferent_surface_z are never NaN. Otherwise afferent_section_id is a row of "
-    "/morphology/<neuron>/structure (0, the soma, to the number of rows minus one), a spine being on any section "
-    "or on the soma; for a section, afferent_segment_id is below the number of samples of the section minus one; "
-    "afferent_section_pos is in [0, 1] and afferent_segment_offset is not negative.",
+    "soma.mesh": (
+        "mesh/vertices is [V, 3], mesh/triangles is [T, 3] with T > 0, and every vertex index of a triangle is below V."
+    ),
+    "arbors.rows": (
+        "diameters, profiles, ellipses, profile_status, perimeter and path_distances_from_section_start have D = N - c "
+        "rows (N those of points, c the samples of the soma contour: the offset of section 1), section_branch has M "
+        "(those of structure); diameters is [D, 3], profiles is [D, R, 3] and ellipses is [D, 12]."
+    ),
+    "arbors.sections": (
+        "Row 0 of structure is the soma (offset 0, type 1, parent -1) and section_branch[0] is -1; the offsets never "
+        "decrease and lie in [0, N]; every type is 0, 1, 2, 3 or 4, and only row 0 has the type 1; the parent of every "
+        "other section is an earlier section (0 for a root); every section has the type of the root section of its "
+        "arbor."
+    ),
+    "arbors.soma-contour": (
+        "The soma (row 0 of structure) holds the soma contour, as the .h5 morphology: its samples have the diameter 0 "
+        "(they have no row in the details, so there is no NaN for them)."
+    ),
+    "arbors.profiles": (
+        "Every profile_status is 0, 1 or 2; a sample without a profile is NaN in profiles and ellipses, a sample with "
+        "one has no NaN there."
+    ),
+    "arbors.diameters": (
+        "diameters and path_distances_from_section_start have no NaN; the three diameters of a sample without a "
+        "profile are equal, and equal to the diameter of points (the node diameter); the mean of a sample with a "
+        "profile is not above its maximum (relative tolerance 1e-3, absolute 1e-4 µm)."
+    ),
+    "spines.rows": (
+        "Every dataset of properties, attachment and meshes/bounds, and flatnesses, path_distance_to_soma and "
+        "euclidean_distance_to_soma of morphologies, has S rows; every other dataset of morphologies has P rows. Every "
+        "type is one of the letters u, m, t, b, s, f, l, x, and every invalidity code names a reason."
+    ),
+    "spines.trees": (
+        "In morphologies, skeleton_reference_frames and meshes, structure has S root sections and a root first; every "
+        "parent is -1 or an earlier section of the same spine; the offsets never decrease within a spine and lie "
+        "within the data of the spine (the points, or its triangles). The data of the first spine of morphologies and "
+        "skeleton_reference_frames starts at row 0, and the spines follow each other. The face offset of the root "
+        "region of every spine is 0."
+    ),
+    "spines.regions": (
+        "Every type of a section of morphologies, every region of a point and every type of a region of meshes is 0, "
+        "1, 2 or 3; the region of every point of morphologies is the type of its section. A section of type 0 of "
+        "morphologies is the only section of its spine and has one point, of NaN."
+    ),
+    "spines.diameters": (
+        "No diameter is negative, and a measured profile has minimum ≤ mean ≤ maximum (to a relative tolerance of 1e-3 "
+        "and an absolute tolerance of 1e-4 µm)."
+    ),
+    "spines.profiles": (
+        "An ellipse has semi_major ≥ semi_minor, semi_major · semi_minor equal to the square of half the diameter of "
+        "its point (to 1 %), and a unit major axis perpendicular to the tangent; every point of a profile is within "
+        "1e-3 µm of the plane of its profile (through its point, normal to its tangent)."
+    ),
+    "spines.meshes": (
+        "vertex_offsets and triangle_offsets are offsets ([S + 1], from 0, never decreasing, to the number of vertices "
+        "and of triangles). Every vertex index of a triangle is below the number of vertices of its spine. A spine "
+        "without a triangle has one region, of type 0."
+    ),
+    "spines.boxes": (
+        "The axis-aligned box and the four datasets of the oriented box are NaN together; a box has its minimum below "
+        "its maximum; the axes of an oriented box are orthonormal and right-handed, and obb/orientations is "
+        "R(rotation_quaternion) · obb/axes."
+    ),
+    "spines.attachment": (
+        "afferent_section_id and afferent_segment_id are -1 together; afferent_section_pos, afferent_segment_offset, "
+        "afferent_center_x, afferent_center_y, afferent_center_z and path_distance_to_soma are NaN exactly for those "
+        "spines; afferent_surface_x, afferent_surface_y and afferent_surface_z are never NaN. Otherwise "
+        "afferent_section_id is a row of /morphology/<neuron>/structure (0, the soma, to the number of rows minus "
+        "one), a spine being on any section or on the soma; for a section, afferent_segment_id is below the number of "
+        "samples of the section minus one; afferent_section_pos is in [0, 1] and afferent_segment_offset is not "
+        "negative."
+    ),
 }
 
 
