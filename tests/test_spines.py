@@ -59,7 +59,7 @@ def test_the_attachment_of_the_spines(neuron):
     np.testing.assert_array_equal(neuron.spines.afferent_section_id, [1, -1, 2])
 
 
-def test_a_stored_value_is_read_one_way(neuron):
+def test_a_stored_value_is_read_one_way():
     """Each value is an attribute of the spine and an array of the spines: the dictionaries of the rows and of the
     groups are not public, so that one way is the API."""
     for name in ("record", "properties", "attachment", "bounds"):
