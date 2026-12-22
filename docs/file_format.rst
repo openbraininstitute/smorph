@@ -178,7 +178,7 @@ values as stored.
      - A single placeholder section of one point, NaN, with the type 0.
    * - A spine without a value: ``flatnesses``, ``path_distance_to_soma``
      - NaN
-   * - ``Spines.mesh_indices``, built by smorph: a spine without a mesh
+   * - ``Spines.table["mesh_index"]``, built by smorph: a spine without a mesh
      - -1
 
 ``Spine.has_mesh``, ``Spine.has_profiles`` and ``Spine.has_skeleton_reference_frame`` say whether a spine has the

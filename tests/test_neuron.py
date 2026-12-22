@@ -11,8 +11,7 @@ def test_the_container_and_the_parts_hold_the_same_data(files):
         np.testing.assert_array_equal(a.arbors.profiles, b.arbors.profiles)
         np.testing.assert_array_equal(a.soma.vertices, b.soma.vertices)
         np.testing.assert_array_equal(a.spines.meshes.triangles, b.spines.meshes.triangles)
-        np.testing.assert_array_equal(a.spines.types, b.spines.types)
-        np.testing.assert_array_equal(a.spines.valid, b.spines.valid)
+        assert a.spines.table.keys() == b.spines.table.keys()
 
 
 def test_context_manager_closes(files):

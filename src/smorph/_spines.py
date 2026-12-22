@@ -847,7 +847,7 @@ class Spine:
         return hash((id(self._spines), self.index))
 
     def _column(self, name: str) -> Any:
-        return self._spines._table[name][self.index].item()
+        return self._spines.table[name][self.index].item()
 
     # Properties -------------------------------------------------------------------------------------
 
@@ -881,21 +881,41 @@ class Spine:
         """The number of the spine among the spines with a mesh; -1 without a mesh."""
         return int(self._column("mesh_index"))
 
-    # The frame of the spine ------------------------------------------------------------------------
+    def record(self) -> dict[str, Any]:
+        """The row of the spine in :attr:`Spines.table`."""
+        return {name: column[self.index].item() for name, column in self._spines.table.items()}
+
+    # The rows of the groups, and the frame of the spine ---------------------------------------------
+
+    @property
+    def properties(self) -> dict[str, Any]:
+        """The row of the spine in ``/spines/properties``."""
+        return {name: values[self.index] for name, values in self._spines.properties.items()}
+
+    @property
+    def attachment(self) -> dict[str, Any]:
+        """The row of the spine in ``/spines/attachment``, in the neuron frame."""
+        return {name: values[self.index] for name, values in self._spines.attachment.items()}
+
     @property
     def rotation(self) -> np.ndarray:
         """The rotation matrix ``[3, 3]`` of the spine frame."""
-        return rotation_matrix(self._spines._attachment["rotation_quaternion"][self.index])
+        return rotation_matrix(self._spines.attachment["rotation_quaternion"][self.index])
 
     @property
     def origin(self) -> np.ndarray:
         """The origin of the spine frame, ``afferent_surface``, shape ``[3]``."""
-        a = self._spines._attachment
+        a = self._spines.attachment
         return np.array([a[f"afferent_surface_{axis}"][self.index] for axis in "xyz"], dtype=np.float64)
 
     def to_neuron_frame(self, points: np.ndarray) -> np.ndarray:
         """Points ``[..., 3]`` of the local frame of the spine in the neuron frame."""
         return np.asarray(points, dtype=np.float64) @ self.rotation.T + self.origin
+
+    @property
+    def bounds(self) -> dict[str, np.ndarray]:
+        """The row of the spine in ``meshes/bounds``."""
+        return {name: values[self.index] for name, values in self._spines.meshes.bounds.items()}
 
     # The stored values of the spine: its row in the datasets of ``/spines``, read the first time it is used
     # (the whole dataset, for every spine, as :class:`Spines` does), then kept. NaN where the file stores NaN
@@ -1220,9 +1240,9 @@ class Spines(Sequence[Spine]):
                 raise ValueError(
                     f"Unknown spine type [ {', '.join(map(repr, unknown))} ]: use one of {', '.join(self.type_names)}."
                 )
-            mask &= np.isin(self._table["type"], wanted)
+            mask &= np.isin(self.table["type"], wanted)
         if valid is not None:
-            mask &= self._table["valid"] == valid
+            mask &= self.table["valid"] == valid
         if has_mesh is not None:
             mask &= self.meshes.has_mesh == has_mesh
         return [self.spine_class(self, int(i)) for i in np.flatnonzero(mask)]
@@ -1230,12 +1250,12 @@ class Spines(Sequence[Spine]):
     # The groups -----------------------------------------------------------------------------------
 
     @cached_property
-    def _properties(self) -> dict[str, np.ndarray]:
+    def properties(self) -> dict[str, np.ndarray]:
         """``/spines/properties``, one array of ``S`` rows per dataset, as stored (the type as its letter)."""
         return _read_all(self._group.child("properties"))
 
     @cached_property
-    def _attachment(self) -> dict[str, np.ndarray]:
+    def attachment(self) -> dict[str, np.ndarray]:
         """``/spines/attachment``, one array of ``S`` rows per dataset, in the neuron frame."""
         return _read_all(self._group.child("attachment"))
 
@@ -1262,7 +1282,7 @@ class Spines(Sequence[Spine]):
         return tuple(dict.fromkeys([*map(str, stored), "undefined"]))
 
     @cached_property
-    def _table(self) -> dict[str, np.ndarray]:
+    def table(self) -> dict[str, np.ndarray]:
         """The properties of the spines, one array of ``S`` rows per column, namely ``type`` (the name),
         ``type_letter``, ``valid``, ``invalidity`` (the name), ``invalidity_code`` and ``mesh_index`` (the number
         among the spines with a mesh, -1 without one)."""
@@ -1287,37 +1307,37 @@ class Spines(Sequence[Spine]):
     # The stored values of every spine: one array of ``S`` values per dataset, read the first time it is used
     # (``functools.cached_property``), then kept.
 
-    # The properties (``properties``), one array of ``S`` values per column of ``_table``.
+    # The properties (``properties``), one array of ``S`` values per column of :attr:`table`.
 
     @property
     def types(self) -> np.ndarray:
         """The name of the type of every spine (``mushroom``, ``thin``, ...), shape ``[S]``."""
-        return self._table["type"]
+        return self.table["type"]
 
     @property
     def type_letters(self) -> np.ndarray:
         """The letter of the type of every spine, as stored in ``properties/type``, shape ``[S]``."""
-        return self._table["type_letter"]
+        return self.table["type_letter"]
 
     @property
     def valid(self) -> np.ndarray:
         """Whether every spine is valid (``invalidity == 0``), shape ``[S]``."""
-        return self._table["valid"]
+        return self.table["valid"]
 
     @property
     def invalidities(self) -> np.ndarray:
         """The name of the reason every spine is not valid (``valid``, ``no_mesh``, ...), shape ``[S]``."""
-        return self._table["invalidity"]
+        return self.table["invalidity"]
 
     @property
     def invalidity_codes(self) -> np.ndarray:
         """The code of ``properties/invalidity`` of every spine (0 for a valid spine), shape ``[S]``."""
-        return self._table["invalidity_code"]
+        return self.table["invalidity_code"]
 
     @property
     def mesh_indices(self) -> np.ndarray:
         """The number of every spine among the spines with a mesh; -1 without a mesh, shape ``[S]``."""
-        return self._table["mesh_index"]
+        return self.table["mesh_index"]
 
     # ``attachment``: where every spine is attached to the morphology, with the afferent names of SONATA, and the
     # rotation of its frame.
@@ -1325,68 +1345,68 @@ class Spines(Sequence[Spine]):
     def rotation_quaternions(self) -> np.ndarray:
         """The rotation of the frame of every spine as stored, a quaternion of shape ``[S, 4]``;
         :attr:`Spine.rotation` is the matrix of one spine. From ``attachment/rotation_quaternion``."""
-        return self._attachment["rotation_quaternion"]
+        return self.attachment["rotation_quaternion"]
 
     @cached_property
     def afferent_section_id(self) -> np.ndarray:
         """The section of the morphology every spine is attached to, numbered as in SONATA (the row of
         ``/morphology/<neuron>/structure``); -1 for a spine that is not on the morphology: ``[S]``. From
         ``attachment/afferent_section_id``."""
-        return self._attachment["afferent_section_id"]
+        return self.attachment["afferent_section_id"]
 
     @cached_property
     def afferent_section_pos(self) -> np.ndarray:
         """The position of the attachment of every spine along its section, from 0 to 1, shape ``[S]``. From
         ``attachment/afferent_section_pos``."""
-        return self._attachment["afferent_section_pos"]
+        return self.attachment["afferent_section_pos"]
 
     @cached_property
     def afferent_segment_id(self) -> np.ndarray:
         """The segment of its section every spine is attached to; -1 for a spine not on the morphology, shape ``[S]``.
         From ``attachment/afferent_segment_id``."""
-        return self._attachment["afferent_segment_id"]
+        return self.attachment["afferent_segment_id"]
 
     @cached_property
     def afferent_segment_offset(self) -> np.ndarray:
         """The distance from the start of the segment to the attachment of every spine, in µm, shape ``[S]``. From
         ``attachment/afferent_segment_offset``."""
-        return self._attachment["afferent_segment_offset"]
+        return self.attachment["afferent_segment_offset"]
 
     @cached_property
     def afferent_center_x(self) -> np.ndarray:
         """The x of the attachment of every spine projected on the centerline of the dendrite, in µm, shape
         ``[S]``. From ``attachment/afferent_center_x``."""
-        return self._attachment["afferent_center_x"]
+        return self.attachment["afferent_center_x"]
 
     @cached_property
     def afferent_center_y(self) -> np.ndarray:
         """The y of the attachment of every spine projected on the centerline of the dendrite, in µm, shape
         ``[S]``. From ``attachment/afferent_center_y``."""
-        return self._attachment["afferent_center_y"]
+        return self.attachment["afferent_center_y"]
 
     @cached_property
     def afferent_center_z(self) -> np.ndarray:
         """The z of the attachment of every spine projected on the centerline of the dendrite, in µm, shape
         ``[S]``. From ``attachment/afferent_center_z``."""
-        return self._attachment["afferent_center_z"]
+        return self.attachment["afferent_center_z"]
 
     @cached_property
     def afferent_surface_x(self) -> np.ndarray:
         """The x of the point of the surface of the dendrite where every spine starts, in µm, shape ``[S]``. From
         ``attachment/afferent_surface_x``."""
-        return self._attachment["afferent_surface_x"]
+        return self.attachment["afferent_surface_x"]
 
     @cached_property
     def afferent_surface_y(self) -> np.ndarray:
         """The y of the point of the surface of the dendrite where every spine starts, in µm, shape ``[S]``. From
         ``attachment/afferent_surface_y``."""
-        return self._attachment["afferent_surface_y"]
+        return self.attachment["afferent_surface_y"]
 
     @cached_property
     def afferent_surface_z(self) -> np.ndarray:
         """The z of the point of the surface of the dendrite where every spine starts, in µm, shape ``[S]``. From
         ``attachment/afferent_surface_z``."""
-        return self._attachment["afferent_surface_z"]
+        return self.attachment["afferent_surface_z"]
 
     # The values of ``morphologies`` that are one per spine.
     @cached_property

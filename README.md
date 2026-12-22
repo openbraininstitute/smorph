@@ -28,7 +28,7 @@ with smorph.load("neuron.smorph") as neuron:  # or load(morph="n.morph", spines=
     section.type_name, section.children, section.diameters
     arbors.sections.of_type(smorph.SectionType.BASAL_DENDRITE)
     spine = neuron.spines[12]
-    spine.type, spine.valid, spine.length, spine.aabb
+    spine.type, spine.valid, spine.length, spine.bounds
     if spine.afferent_section_id >= 1:  # -1 for a spine that is not on the morphology; the ids are those of SONATA
         neuron.sections[spine.afferent_section_id - 1], spine.afferent_section_pos
     spine.mesh.regions_of("head")  # the head regions of its mesh: a branched spine has several
