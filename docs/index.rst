@@ -1,6 +1,11 @@
 smorph
 ======
 
+.. image:: _static/smorph-banner.png
+   :alt: SMorph: a library for reading skeletonized neuron morphologies with segmented spines
+   :width: 100%
+   :class: dark-light
+
 **smorph** is a small Python library that reads skeletonized neuron morphologies with dendritic spines, from the
 HDF5 files ``<prefix>.morph`` (the soma and the arbors), ``<prefix>.spines`` (the spines) and ``<prefix>.smorph``
 (both in one file). It reads ``smorph_version`` 1.x of the format.
