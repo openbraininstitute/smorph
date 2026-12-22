@@ -39,3 +39,22 @@ jobs:
           name: dist
           path: dist/
       - uses: pypa/gh-action-pypi-publish@release/v1
+  # The documentation of the release: built in strict mode, and published to GitHub Pages when the tag is the
+  # latest stable release (vX.Y.Z). Read the Docs builds the same tag through its GitHub integration.
+  docs:
+    needs: pypi
+    uses: ./.github/workflows/docs.yml
+    with:
+      deploy: true
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+  docs-failed:
+    needs: docs
+    if: failure()
+    runs-on: ubuntu-latest
+    steps:
+      - run: |
+          echo "::error::The documentation of $GITHUB_REF_NAME was not published to GitHub Pages: see the docs job."
+          exit 1

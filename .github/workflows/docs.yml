@@ -1,0 +1,91 @@
+name: Docs
+on:
+  # Validation only: the documentation is built in strict mode and nothing is published.
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+  # Called by publish.yml for a release tag, with deploy: true, which publishes the documentation to GitHub Pages.
+  workflow_call:
+    inputs:
+      deploy:
+        description: Publish the documentation to GitHub Pages (a stable release tag only)
+        type: boolean
+        default: false
+# Read only: the workflow also runs for pull requests from forks. The deploy job asks for more.
+permissions:
+  contents: read
+# A new push to the same branch or pull request cancels the validation that is still going. A deployment is never
+# cancelled.
+concurrency:
+  group: docs-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ !inputs.deploy }}
+jobs:
+  build:
+    name: tox -e docs
+    runs-on: ubuntu-latest
+    outputs:
+      publish: ${{ steps.gate.outputs.publish }}
+    steps:
+      # On a release the ref is the tag: this is the tagged commit.
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0  # the version is the git tag
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install tox==4.70.0 tox-uv==1.40.0
+      # The strict build: a warning is an error. It installs the package and the docs extra of pyproject.toml.
+      - run: tox -e docs
+      - name: Decide whether to publish
+        id: gate
+        if: inputs.deploy
+        env:
+          REF_TYPE: ${{ github.ref_type }}
+          REF_NAME: ${{ github.ref_name }}
+        run: |
+          publish=false
+          stable='^v[0-9]+\.[0-9]+\.[0-9]+$'
+          if [ "$REF_TYPE" != tag ] || ! printf '%s\n' "$REF_NAME" | grep -Eq "$stable"; then
+            echo "::notice::$REF_NAME is not a stable release tag (vX.Y.Z): the documentation is built, not published."
+          else
+            # The documentation of the version being built must be that of the tag.
+            built=$(.tox/docs/bin/python -c "import smorph; print(smorph.__version__)")
+            if [ "$built" != "${REF_NAME#v}" ]; then
+              echo "::error::The documentation is of version $built, the tag is $REF_NAME."
+              exit 1
+            fi
+            # An older release must not replace the documentation of a newer one.
+            latest=$(git tag --list 'v*' | grep -E "$stable" | sort -V | tail -n 1)
+            if [ "$latest" = "$REF_NAME" ]; then
+              publish=true
+            else
+              echo "::notice::$REF_NAME is older than $latest: the published documentation stays that of $latest."
+            fi
+          fi
+          echo "publish=$publish" >> "$GITHUB_OUTPUT"
+      - uses: actions/configure-pages@v5
+        if: steps.gate.outputs.publish == 'true'
+      - uses: actions/upload-pages-artifact@v4
+        if: steps.gate.outputs.publish == 'true'
+        with:
+          path: docs/_build/html
+  deploy:
+    name: Deploy to GitHub Pages
+    needs: build
+    if: inputs.deploy && needs.build.outputs.publish == 'true'
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    # Configure GitHub Pages (source: GitHub Actions) and allow the tags vX.Y.Z in the deployment rules of this
+    # environment (Settings, Environments, github-pages).
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    concurrency:
+      group: pages
+      cancel-in-progress: false
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4

@@ -27,10 +27,15 @@ class SectionType(IntEnum):
     no known type. ``SOMA`` is the code of row 0, the soma; it is never the type of a section or of an arbor.
     """
 
+    #: A branch of no known type (code 0).
     UNDEFINED = 0
+    #: The soma (code 1): row 0 of ``structure``, never a section.
     SOMA = 1
+    #: An axon (code 2).
     AXON = 2
+    #: A basal dendrite (code 3).
     BASAL_DENDRITE = 3
+    #: An apical dendrite (code 4).
     APICAL_DENDRITE = 4
 
     @property

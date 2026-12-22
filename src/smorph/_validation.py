@@ -1,7 +1,7 @@
 """The invariants of the formats, checked on a neuron.
 
-Every invariant has an identifier, ``<group>.<name>``, and a definition (:data:`INVARIANTS`): an :class:`Issue`
-names the invariant it breaks and carries its definition, so a failure is understood on its own.
+Every invariant has an identifier, ``<group>.<name>``, and a definition (``smorph._validation.INVARIANTS``): an
+:class:`Issue` names the invariant it breaks and carries its definition, so a failure is understood on its own.
 
 :func:`validate` returns the failures; :func:`check` raises :class:`ValidationError` on the first
 set of failures. The checks read every dataset they cover.
@@ -80,15 +80,18 @@ INVARIANTS: dict[str, str] = {
 @dataclass(frozen=True)
 class Issue:
     """One failed invariant: the component (``soma``, ``arbors``, ``spines``), what failed, and the identifier of
-    the invariant it breaks (a key of :data:`INVARIANTS`)."""
+    the invariant it breaks (a key of ``smorph._validation.INVARIANTS``)."""
 
+    #: The component that failed: ``soma``, ``arbors`` or ``spines``.
     component: str
+    #: What failed.
     message: str
+    #: The identifier of the invariant it breaks, ``<group>.<name>``; ``None`` without one.
     invariant: str | None = None
 
     @property
     def description(self) -> str | None:
-        """The definition of the invariant (:data:`INVARIANTS`), ``None`` without one."""
+        """The definition of the invariant (``smorph._validation.INVARIANTS``), ``None`` without one."""
         return None if self.invariant is None else INVARIANTS.get(self.invariant)
 
     def __str__(self) -> str:

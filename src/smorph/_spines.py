@@ -610,15 +610,25 @@ class ProfileSection:
         """Whether the section is a terminal one (nobody's parent)."""
         return bool(self._morphology._sections.terminal[self.index])
 
+    #: float32 ``[n, 4]``: x, y, z, effective diameter of the points of the section (a view).
     points = property(lambda self: self._rows("points"))
+    #: ``[n, 3]``: the positions of the points of the section.
     xyz = property(lambda self: self._rows("xyz"))
+    #: ``[n]``: the effective diameter of the points of the section.
     diameter = property(lambda self: self._rows("diameter"))
+    #: float32 ``[n, 3]``: minimum, maximum, mean diameter of the profiles; NaN when not measured.
     diameters = property(lambda self: self._rows("diameters"))
+    #: float32 ``[n]``: the length of the contour of every profile; NaN without a profile.
     perimeters = property(lambda self: self._rows("perimeters"))
+    #: float32 ``[n, 5]``: semi_major, semi_minor, major axis x, y, z.
     ellipses = property(lambda self: self._rows("ellipses"))
+    #: float32 ``[n, R, 3]``: the contour of every profile; NaN without a ring.
     profiles = property(lambda self: self._rows("profiles"))
+    #: float32 ``[n, 3]``: the unit normal of the profile plane, towards the tip.
     tangents = property(lambda self: self._rows("tangents"))
+    #: uint8 ``[n]``: the region of every point, the ``type`` of the section.
     regions = property(lambda self: self._rows("regions"))
+    #: float32 ``[n]``: the distance along the section from its start.
     path_distances_from_section_start = property(lambda self: self._rows("path_distances_from_section_start"))
 
 

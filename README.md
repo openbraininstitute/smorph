@@ -1,12 +1,12 @@
 # smorph
+[![Documentation Status](https://readthedocs.org/projects/smorph/badge/?version=stable)](https://smorph.readthedocs.io/en/stable/)
 
 A minimal Python library to read skeletonized neuron morphologies with dendritic spines:
 `<prefix>.morph` (the soma and the arbors), `<prefix>.spines` (the spines) and `<prefix>.smorph`
 (both in one file). It reads `smorph_version` 1.x of the format.
 
 **smorph reads the files, and nothing else.** It gives access to what they store, as they store it, and
-needs NumPy and h5py to read the files, and MorphIO to give the arbors as a MorphIO morphology (`neuron.to_morphio()`). Analyses, plots and 3D views belong to packages that open the files with smorph
-and extend its classes.
+needs NumPy and h5py to read the files, and MorphIO to give the arbors as a MorphIO morphology (`neuron.to_morphio()`).
 
 ```bash
 pip install git+https://github.com/openbraininstitute/smorph.git
@@ -43,6 +43,18 @@ To extend the readers, subclass them and set the class attributes through which 
 builds the components (`Neuron.soma_class`, `arbors_class`, `spines_class`, `Arbors.section_class`,
 `Spines.spine_class`), then open the files with `smorph.load(..., neuron_class=YourNeuron)`.
 
+## Documentation
+- GitHub Pages: <https://openbraininstitute.github.io/smorph/> (the latest stable release)
+- Read the Docs: <https://smorph.readthedocs.io/> (`stable` and one version per release)
+The documentation is built with Sphinx from [docs/](docs), and the API reference from the docstrings. To build it locally:
+```bash
+pip install -e ".[docs]"
+python -m sphinx -b html docs docs/_build/html                    # open docs/_build/html/index.html
+python -m sphinx -b html -W --keep-going docs docs/_build/html    # strict: a warning is an error, as in CI
+tox -e docs                                                       # the same strict build, through tox
+```
+Pull requests and pushes to `main` only check the documentation. Pushing a release tag (`vX.Y.Z`) publishes it:
+see "Version" and the [Developer Guide](docs/developer.rst).
 ## Checks
 
 Every check runs through [tox](tox.ini), with the versions of the tools pinned there, and CI runs the same
@@ -50,11 +62,12 @@ environments: a green `tox` locally is a green CI.
 
 ```bash
 pip install -e ".[dev]"                   # tox and tox-uv
-tox                                       # everything: py312, py313, lint, check-packaging
+tox                                       # py312, py313, lint, check-packaging (docs apart: tox -e docs)
 tox -e py312                              # the tests on one Python (pytest arguments after --)
 tox -e lint                               # ruff format --check, ruff check, lint-imports, ty check
 tox -e format                             # formats the code and fixes what ruff can fix
 tox -e check-packaging                    # builds the wheel and the sdist: twine check, content, dependencies
+tox -e docs                               # builds the documentation in strict mode (needs the network for intersphinx)
 tox -e py312 -- tests/test_real_data.py                                   # on the real files of data/ (not tracked)
 SMORPH_TEST_DATA=/path/to/files tox -e py312 -- tests/test_real_data.py    # or on the files of another directory
 ```
@@ -69,3 +82,4 @@ The version is the git tag of the release. `pyproject.toml` builds the package w
 latest tag (`v0.1.0` gives `0.1.0`), and `smorph.__version__` reads the version of the installed package. To
 release, push a tag: `git tag v0.1.1 && git push origin v0.1.1`. Between tags the version is a development one
 (`0.1.1.dev3+g1a2b3c4`). In an editable install, reinstall to update it.
+A release tag `vX.Y.Z` also publishes the documentation of that version (GitHub Pages and Read the Docs), with no extra step.
