@@ -11,14 +11,14 @@ HDF5 files ``<prefix>.morph`` (the soma and the arbors), ``<prefix>.spines`` (th
 (both in one file). It reads ``smorph_version`` 1.x of the format.
 
 It reads the files and nothing else: it gives access to what they store, as they store it, with NumPy and h5py.
-MorphIO is optional (``pip install "smorph[morphio]"``) and gives the arbors as a MorphIO morphology.
+MorphIO is optional (``pip install "smorph[morphio]"``): it builds the neuron as a MorphIO morphology.
 
 .. code-block:: python
 
    import smorph
 
    with smorph.load("neuron.smorph") as neuron:
-       neuron.soma.vertices, neuron.soma.triangles
+       neuron.soma.points, neuron.soma.vertices, neuron.soma.triangles
        section = neuron.arbors.sections[0]
        section.type_name, section.children, section.diameters
        spine = neuron.spines[12]

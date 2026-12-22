@@ -27,78 +27,52 @@ RING_PLANE_TOLERANCE = 1e-3
 
 #: Every invariant that :func:`validate` checks, by identifier: its definition.
 INVARIANTS: dict[str, str] = {
-    "soma.mesh": (
-        "mesh/vertices is [V, 3], mesh/triangles is [T, 3] with T > 0, and every vertex index of a triangle is below V."
-    ),
-    "arbors.rows": (
-        "diameters, profiles, ellipses, profile_status, perimeter and path_distances_from_section_start have D = N - c "
-        "rows (N those of points, c the samples of the soma contour: the offset of section 1), section_branch has M "
-        "(those of structure); diameters is [D, 3], profiles is [D, R, 3] and ellipses is [D, 12]."
-    ),
-    "arbors.sections": (
-        "Row 0 of structure is the soma (offset 0, type 1, parent -1) and section_branch[0] is -1; the offsets never "
-        "decrease and lie in [0, N]; every type is 0, 1, 2, 3 or 4, and only row 0 has the type 1; the parent of every "
-        "other section is an earlier section (0 for a root); every section has the type of the root section of its "
-        "arbor."
-    ),
-    "arbors.soma-contour": (
-        "The soma (row 0 of structure) holds the soma contour, as the .h5 morphology: its samples have the diameter 0 "
-        "(they have no row in the details, so there is no NaN for them)."
-    ),
-    "arbors.profiles": (
-        "Every profile_status is 0, 1 or 2; a sample without a profile is NaN in profiles and ellipses, a sample with "
-        "one has no NaN there."
-    ),
-    "arbors.diameters": (
-        "diameters and path_distances_from_section_start have no NaN; the three diameters of a sample without a "
-        "profile are equal, and equal to the diameter of points (the node diameter); the mean of a sample with a "
-        "profile is not above its maximum (relative tolerance 1e-3, absolute 1e-4 µm)."
-    ),
-    "spines.rows": (
-        "Every dataset of properties, attachment and meshes/bounds, and flatnesses, path_distance_to_soma and "
-        "euclidean_distance_to_soma of morphologies, has S rows; every other dataset of morphologies has P rows. Every "
-        "type is one of the letters u, m, t, b, s, f, l, x, and every invalidity code names a reason."
-    ),
-    "spines.trees": (
-        "In morphologies, skeleton_reference_frames and meshes, structure has S root sections and a root first; every "
-        "parent is -1 or an earlier section of the same spine; the offsets never decrease within a spine and lie "
-        "within the data of the spine (the points, or its triangles). The data of the first spine of morphologies and "
-        "skeleton_reference_frames starts at row 0, and the spines follow each other. The face offset of the root "
-        "region of every spine is 0."
-    ),
-    "spines.regions": (
-        "Every type of a section of morphologies, every region of a point and every type of a region of meshes is 0, "
-        "1, 2 or 3; the region of every point of morphologies is the type of its section. A section of type 0 of "
-        "morphologies is the only section of its spine and has one point, of NaN."
-    ),
-    "spines.diameters": (
-        "No diameter is negative, and a measured profile has minimum ≤ mean ≤ maximum (to a relative tolerance of 1e-3 "
-        "and an absolute tolerance of 1e-4 µm)."
-    ),
-    "spines.profiles": (
-        "An ellipse has semi_major ≥ semi_minor, semi_major · semi_minor equal to the square of half the diameter of "
-        "its point (to 1 %), and a unit major axis perpendicular to the tangent; every point of a profile is within "
-        "1e-3 µm of the plane of its profile (through its point, normal to its tangent)."
-    ),
-    "spines.meshes": (
-        "vertex_offsets and triangle_offsets are offsets ([S + 1], from 0, never decreasing, to the number of vertices "
-        "and of triangles). Every vertex index of a triangle is below the number of vertices of its spine. A spine "
-        "without a triangle has one region, of type 0."
-    ),
-    "spines.boxes": (
-        "The axis-aligned box and the four datasets of the oriented box are NaN together; a box has its minimum below "
-        "its maximum; the axes of an oriented box are orthonormal and right-handed, and obb/orientations is "
-        "R(rotation_quaternion) · obb/axes."
-    ),
-    "spines.attachment": (
-        "afferent_section_id and afferent_segment_id are -1 together; afferent_section_pos, afferent_segment_offset, "
-        "afferent_center_x, afferent_center_y, afferent_center_z and path_distance_to_soma are NaN exactly for those "
-        "spines; afferent_surface_x, afferent_surface_y and afferent_surface_z are never NaN. Otherwise "
-        "afferent_section_id is a row of /morphology/<neuron>/structure (0, the soma, to the number of rows minus "
-        "one), a spine being on any section or on the soma; for a section, afferent_segment_id is below the number of "
-        "samples of the section minus one; afferent_section_pos is in [0, 1] and afferent_segment_offset is not "
-        "negative."
-    ),
+    "soma.points": "points is [k, 4] with k = 1 or k >= 3 (MorphIO takes a single point or a contour, not two "
+    "points), and every value is finite.",
+    "soma.mesh": "mesh/vertices is [V, 3], mesh/triangles is [T, 3] with T > 0, and every vertex index of a "
+    "triangle is below V.",
+    "arbors.rows": "diameters, profiles, ellipses, profile_status, perimeter and path_distances_from_section_start "
+    "have N rows (those of points), section_branch has M (those of structure); points is [N, 4], structure is "
+    "[M, 3], diameters is [N, 3], profiles is [N, R, 3] and ellipses is [N, 12].",
+    "arbors.sections": "The first offset is 0, the offsets never decrease and lie in [0, N]; every type is 0, 2, 3 "
+    "or 4 (the soma, 1, is not a section); the parent of a root section is -1 and that of any other is an earlier "
+    "section; the sections are depth-first (a section follows its parent, and the sections of its subtree come "
+    "before the next one that is not in it); every section has the type of the root section of its arbor.",
+    "arbors.profiles": "Every profile_status is 0, 1 or 2; a sample without a profile is NaN in profiles and "
+    "ellipses, a sample with one has no NaN there.",
+    "arbors.diameters": "diameters and path_distances_from_section_start have no NaN; the three diameters of a "
+    "sample without a profile are equal, and equal to the diameter of points (the node diameter); the mean of a "
+    "sample with a profile is not above its maximum (relative tolerance 1e-3, absolute 1e-4 µm).",
+    "spines.rows": "Every dataset of properties, attachment and meshes/bounds, and flatnesses, "
+    "path_distance_to_soma and euclidean_distance_to_soma of morphologies, has S rows; every other dataset of "
+    "morphologies has P rows. Every type is one of the letters u, m, t, b, s, f, l, x, and every invalidity "
+    "code names a reason.",
+    "spines.trees": "In morphologies, skeleton_reference_frames and meshes, structure has S root sections and a "
+    "root first; every parent is -1 or an earlier section of the same spine; the offsets never decrease within a "
+    "spine and lie within the data of the spine (the points, or its triangles). The data of the first spine of "
+    "morphologies and skeleton_reference_frames starts at row 0, and the spines follow each other. The face offset "
+    "of the root region of every spine is 0.",
+    "spines.regions": "Every type of a section of morphologies, every region of a point and every type of a "
+    "region of meshes is 0, 1, 2 or 3; the region of every point of morphologies is the type of its section. "
+    "A section of type 0 of morphologies is the only section of its spine and has one point, of NaN.",
+    "spines.diameters": "No diameter is negative, and a measured profile has minimum ≤ mean ≤ maximum (to a "
+    "relative tolerance of 1e-3 and an absolute tolerance of 1e-4 µm).",
+    "spines.profiles": "An ellipse has semi_major ≥ semi_minor, semi_major · semi_minor equal to the square of "
+    "half the diameter of its point (to 1 %), and a unit major axis perpendicular to the tangent; every point "
+    "of a profile is within 1e-3 µm of the plane of its profile (through its point, normal to its tangent).",
+    "spines.meshes": "vertex_offsets and triangle_offsets are offsets ([S + 1], from 0, never decreasing, to the "
+    "number of vertices and of triangles). Every vertex index of a triangle is below the number of vertices "
+    "of its spine. A spine without a triangle has one region, of type 0.",
+    "spines.boxes": "The axis-aligned box and the four datasets of the oriented box are NaN together; a box has "
+    "its minimum below its maximum; the axes of an oriented box are orthonormal and right-handed, and "
+    "obb/orientations is R(rotation_quaternion) · obb/axes.",
+    "spines.attachment": "afferent_section_id and afferent_segment_id are -1 together; afferent_section_pos, "
+    "afferent_segment_offset, afferent_center_x, afferent_center_y, afferent_center_z and "
+    "path_distance_to_soma are NaN exactly for those spines; afferent_surface_x, afferent_surface_y and "
+    "afferent_surface_z are never NaN. Otherwise afferent_section_id is a row of "
+    "/morphology/<neuron>/structure (0, the soma, to the number of rows minus one), a spine being on any section "
+    "or on the soma; for a section, afferent_segment_id is below the number of samples of the section minus one; "
+    "afferent_section_pos is in [0, 1] and afferent_segment_offset is not negative.",
 }
 
 
@@ -169,9 +143,21 @@ def _check_offsets(report: _Report, offsets: np.ndarray, number_spines: int, tot
 
 
 def validate_soma(soma: Soma) -> list[Issue]:
-    """The failed invariants of the soma: the shapes of the mesh and the indices of the triangles."""
+    """The failed invariants of the soma: the shape of its points, and the shapes of the mesh and the indices of its
+    triangles when the files have it."""
     issues: list[Issue] = []
     report = _Report("soma", issues)
+    report.at("soma.points")
+    points = soma.points
+    report.expect(points.ndim == 2 and points.shape[1] == 4, f"points has the shape {points.shape}, not [k, 4].")
+    if points.ndim == 2:
+        report.expect(
+            len(points) == 1 or len(points) >= 3,
+            f"The soma has {len(points)} points: MorphIO takes one point, or three or more.",
+        )
+    report.expect(bool(np.isfinite(points).all()), "The points of the soma have a NaN or an infinite value.")
+    if not soma.has_mesh:
+        return issues
     report.at("soma.mesh")
     vertices, triangles = soma.vertices, soma.triangles
     report.expect(vertices.ndim == 2 and vertices.shape[1] == 3, f"mesh/vertices has the shape {vertices.shape}.")
@@ -182,79 +168,77 @@ def validate_soma(soma: Soma) -> list[Issue]:
     return issues
 
 
+def _is_depth_first(parents: np.ndarray) -> bool:
+    """Whether the sections, each given by the number of its parent (-1 for a root), are in depth-first order."""
+    path: list[int] = []
+    for number, parent in enumerate(parents.tolist()):
+        if parent < 0:
+            path.clear()
+        else:
+            while path and path[-1] != parent:
+                path.pop()
+            if not path:
+                return False
+        path.append(number)
+    return True
+
+
 # Arbors -----------------------------------------------------------------------------------------------
-
-
 def validate_arbors(arbors: Arbors) -> list[Issue]:
-    """The failed invariants of the arbors: the rows of the datasets, the soma contour,
-    the tree of the sections, their types, the profiles and the diameters."""
+    """The failed invariants of the arbors: the rows of the datasets, the tree of the sections, their types, the
+    profiles and the diameters."""
     issues: list[Issue] = []
     report = _Report("arbors", issues)
     report.at("arbors.rows")
     points, structure = arbors.points, arbors.structure
     n, m = len(points), len(structure)
-    contour = arbors.number_soma_contour_samples if m else 0
-    d = n - contour
+    report.expect(points.ndim == 2 and points.shape[1] == 4, f"points has the shape {points.shape}, not [N, 4].")
+    report.expect(structure.ndim == 2 and structure.shape[1] == 3, f"structure has the shape {structure.shape}.")
     details = ("diameters", "profiles", "ellipses", "profile_status", "perimeter", "path_distances_from_section_start")
     # The details that a later stage can use: the right rows and the right shape.
     usable = {}
     for name in details:
         rows = len(getattr(arbors, name))
-        usable[name] = report.expect(
-            rows == d, f"{name} has {rows} rows, not {d} ({n} samples without the {contour} of the soma)."
-        )
+        usable[name] = report.expect(rows == n, f"{name} has {rows} rows, not {n} (those of points).")
     usable["diameters"] &= report.expect(
         arbors.diameters.shape[1:] == (3,), f"diameters has the shape {arbors.diameters.shape}."
     )
-    branch_usable = report.expect(
-        len(arbors.section_branch) == m, f"section_branch has {len(arbors.section_branch)} rows, not {m}."
-    )
+    report.expect(len(arbors.section_branch) == m, f"section_branch has {len(arbors.section_branch)} rows, not {m}.")
     usable["profiles"] &= report.expect(
         arbors.profiles.ndim == 3 and arbors.profiles.shape[2] == 3,
-        f"profiles has the shape {arbors.profiles.shape}, not [D, ring_points, 3].",
+        f"profiles has the shape {arbors.profiles.shape}, not [N, ring_points, 3].",
     )
     usable["ellipses"] &= report.expect(
         arbors.ellipses.shape[1:] == (12,), f"ellipses has the shape {arbors.ellipses.shape}."
     )
-    if m == 0:
+    if m == 0 or structure.ndim != 2 or structure.shape[1] != 3:
         return issues
-
-    # Sections: they need ``structure`` (and ``section_branch`` for its soma row).
+    # Sections: they need ``structure``.
     report.at("arbors.sections")
     before_sections = len(issues)
     offsets, types, parents = structure[:, 0], structure[:, 1], structure[:, 2]
-    report.expect(
-        structure[0].tolist()[0:3:2] == [0, -1] and types[0] == 1,
-        f"Section 0 is not the soma (offset 0, type 1, parent -1): {structure[0].tolist()}.",
-    )
+    report.expect(int(offsets[0]) == 0, f"The first section starts at the sample {int(offsets[0])}, not 0.")
     report.expect(bool((np.diff(offsets) >= 0).all()), "The section offsets decrease.")
     report.expect(bool(((offsets >= 0) & (offsets <= n)).all()), "A section offset is outside the samples.")
-    report.expect(bool(np.isin(types, [0, 1, 2, 3, 4]).all()), "A section type is not 0, 1, 2, 3 or 4.")
-    rest = np.arange(1, m)
+    report.expect(bool(np.isin(types, [0, 2, 3, 4]).all()), "A section type is not 0, 2, 3 or 4.")
     report.expect(
-        bool(((parents[1:] >= 0) & (parents[1:] < rest)).all()),
-        "A section has a parent that is not an earlier section.",
+        bool(((parents >= -1) & (parents < np.arange(m))).all()),
+        "A section has a parent that is not -1 or an earlier section.",
     )
-    if branch_usable:
-        report.expect(arbors.section_branch[0] == -1, "The soma section has a skeleton branch.")
-    report.expect(not bool((types[1:] == 1).any()), "A section other than row 0 has the soma type (1).")
     # Every section has the type of its arbor (its root section), so that counting the sections of a
     # type and the sections of the arbors of that type give the same answer.
     if len(issues) == before_sections:
+        report.expect(_is_depth_first(parents), "The sections are not in depth-first order.")
         root_types = np.array(types)
-        for row in range(1, len(parents)):  # a parent is an earlier section
-            if parents[row] > 0:
-                root_types[row] = root_types[parents[row]]
-        mixed = np.flatnonzero(types[1:] != root_types[1:]) + 1
+        for number in range(m):  # a parent is an earlier section
+            if parents[number] >= 0:
+                root_types[number] = root_types[parents[number]]
+        mixed = np.flatnonzero(types != root_types)
         report.expect(
             not len(mixed),
             f"{len(mixed)} sections do not have the type of their arbor "
             f"(the first: section {mixed[0] if len(mixed) else -1}).",
         )
-    # The soma contour: ``points`` only.
-    report.at("arbors.soma-contour")
-    report.expect(bool((arbors.points[:contour, 3] == 0).all()), "A point of the soma contour has a diameter.")
-
     # Profiles: they need ``profile_status`` and the datasets that it describes.
     status = arbors.profile_status
     none = status == 0
@@ -266,7 +250,6 @@ def validate_arbors(arbors: Arbors) -> list[Issue]:
                 values = getattr(arbors, name)
                 report.expect(bool(_all_nan(values[none]).all()), f"A sample without a profile has values in {name}.")
                 report.expect(not bool(_any_nan(values[~none]).any()), f"A sample with a profile has NaN in {name}.")
-
     # Diameters: they need ``diameters``, and ``profile_status`` for the samples without a profile.
     report.at("arbors.diameters")
     diameters = arbors.diameters
@@ -275,14 +258,14 @@ def validate_arbors(arbors: Arbors) -> list[Issue]:
         nan = np.isnan(diameters).any() or (
             usable["path_distances_from_section_start"] and np.isnan(path_distances).any()
         )
-        report.expect(not bool(nan), "The diameters or the path distances have NaN (the soma contour has no row).")
+        report.expect(not bool(nan), "The diameters or the path distances have NaN.")
     if usable["diameters"] and usable["profile_status"]:
         report.expect(
             bool(np.allclose(diameters[none], diameters[none, :1], rtol=RTOL, atol=ATOL)),
             "A sample without a profile has diameters that are not its node diameter.",
         )
         report.expect(
-            bool(np.allclose(diameters[none, 0], arbors.points[contour:, 3][none], rtol=RTOL, atol=ATOL)),
+            bool(np.allclose(diameters[none, 0], arbors.points[:, 3][none], rtol=RTOL, atol=ATOL)),
             "A sample without a profile has a diameter in points that is not its node diameter.",
         )
         report.expect(
@@ -569,14 +552,14 @@ def _spine_attachment(report: _Report, spines: Spines, arbors: Arbors | None) ->
     report.expect(bool((offset >= 0).all()), "afferent_segment_offset is negative.")
     if arbors is None:
         return
-    # A spine may be on any section (a dendrite, the axon) or on the soma, which is the row 0 of structure and has no
-    # segment to check.
-    exists = section[on] < arbors.number_section_rows
-    report.expect(bool(exists.all()), "afferent_section_id is not a row of structure of the morphology.")
+    # A spine may be on any section (a dendrite, the axon) or on the soma, which is the id 0 and has no segment to
+    # check. The id of a section is its number plus one, as in SONATA.
+    exists = section[on] <= arbors.number_sections
+    report.expect(bool(exists.all()), "afferent_section_id is not the number of a section of the morphology plus one.")
     if not exists.all():
         return
     on_section = section[on] >= 1
-    ranges = [arbors.section_range(int(n) - 1) for n in section[on][on_section]]  # the number: the row minus the soma
+    ranges = [arbors.section_range(int(n) - 1) for n in section[on][on_section]]  # the number: the id minus one
     samples = np.array([stop - start for start, stop in ranges])
     report.expect(
         bool((segment[on][on_section] < samples - 1).all()),

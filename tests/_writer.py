@@ -17,23 +17,26 @@ def _circle(center: np.ndarray, radius: float, u: np.ndarray, v: np.ndarray, cou
     return center + radius * (np.cos(theta) * u + np.sin(theta) * v)
 
 
-# The morphology, as the .h5 file (/morphology/<neuron>, named after the neuron): the soma contour (one sample
-# per root, diameter 0),
-# then three sections.
-#   section 1: basal dendrite, parent 0, 4 samples, statuses 0 1 1 2
-#   section 2: basal dendrite, parent 1, 3 samples
-#   section 3: axon, parent 0, 2 samples
-SECTIONS = [(0, 1, -1), (2, 3, 0), (6, 3, 1), (9, 2, 0)]
-#: The soma contour samples: one per root section.
-CONTOUR = 2
+# The morphology: /morphology/<neuron> has the soma points and the arbors (points and structure, which have no soma
+# row and no soma points), and /morphology/detail has the soma mesh and the details of the samples, which have the
+# rows of the samples.
+# Three sections, stored depth-first:
+#   section 0: basal dendrite, a root, 4 samples, statuses 0 1 1 2
+#   section 1: basal dendrite, child of the section 0, 3 samples
+#   section 2: axon, a root, 2 samples
+#: offset, type, parent of the sections.
+SECTIONS = [(0, 3, -1), (4, 3, 0), (7, 2, -1)]
+#: The first coordinate y of the samples of every section.
+SECTION_Y = [2, 6, 9]
+STATUS = [0, 1, 1, 2, 1, 1, 1, 0, 1]
+#: The samples of the arbors.
+N = len(STATUS)
+#: The sections of the arbors.
+M = len(SECTIONS)
+#: The points of the soma: a contour around its center.
+SOMA = np.array([[1, 0, 0, 0], [0, 1, 0, 0], [-1, 0, 0, 0], [0, -1, 0, 0]], dtype=np.float32)
 #: The soma node of the skeleton (not in the .morph file): the center of the distances of the spines.
 SOMA_CENTER = np.array([0.1, 0.2, 0.3])
-STATUS = [0, 0, 0, 1, 1, 2, 1, 1, 1, 0, 1]
-N = len(STATUS)
-#: The rows of the details: the samples that are not the soma contour.
-D = N - CONTOUR
-
-
 #: The attributes (units, columns) of the datasets of /spines, by path.
 SPINES_ATTRIBUTES = {
     "attachment/rotation_quaternion": {"columns": "x,y,z,w"},
@@ -61,10 +64,11 @@ SPINES_ATTRIBUTES = {
     "meshes/bounds/obb/center": {"units": "micrometers"},
     "meshes/bounds/obb/extents": {"units": "micrometers"},
 }
-#: The attributes (units, columns) of the datasets of the arbors, by path under /morphology.
+#: The attributes (units, columns) of the datasets of the morphology, by path under /morphology.
 ARBORS_ATTRIBUTES = {
-    "{neuron}/points": {"units": "micrometers", "columns": "x,y,z,diameter"},
-    "{neuron}/structure": {"columns": "offset,type,parent"},
+    "{neuron}/soma/points": {"units": "micrometers", "columns": "x,y,z,diameter"},
+    "{neuron}/arbors/points": {"units": "micrometers", "columns": "x,y,z,diameter"},
+    "{neuron}/arbors/structure": {"columns": "offset,type,parent"},
     "detail/arbors/diameters": {"units": "micrometers", "columns": "minimum,maximum,mean"},
     "detail/arbors/profiles": {"units": "micrometers"},
     "detail/arbors/ellipses": {
@@ -81,61 +85,74 @@ ARBORS_ATTRIBUTES = {
 def _describe(root: h5py.Group, attributes: dict[str, dict[str, str]], neuron: str = "cell") -> None:
     """Sets the ``units`` and ``columns`` attributes that the format gives to a dataset."""
     for path, values in attributes.items():
+        if path.replace("{neuron}", neuron) not in root:
+            continue
         for key, value in values.items():
             root[path.replace("{neuron}", neuron)].attrs[key] = value
 
 
-def write_morphology(group: h5py.Group, soma: bool = True, neuron: str = "cell") -> None:
+def _dataset(group: h5py.Group, name: str, data: np.ndarray, compress: bool) -> None:
+    """A dataset, compressed (gzip with the shuffle filter, chunked) when asked."""
+    if compress and data.size:
+        group.create_dataset(name, data=data, compression="gzip", shuffle=True, chunks=True)
+    else:
+        group[name] = data
+
+
+def write_morphology(
+    group: h5py.Group,
+    soma: bool = True,
+    neuron: str = "cell",
+    mesh: bool = True,
+    soma_points: np.ndarray = SOMA,
+    compress: bool = False,
+) -> None:
+    """``/morphology``: the soma (its points, and its mesh when ``mesh``) when ``soma``, and the arbors."""
     detail = group.create_group("detail")
-    if soma:
+    if soma and mesh:
         s = detail.create_group("soma")
         vertices = np.array([[0, 0, 0], [1, 0, 0], [0, 1, 0], [0, 0, 1]], dtype=np.float32)
         triangles = np.array([[0, 2, 1], [0, 1, 3], [0, 3, 2], [1, 2, 3]], dtype=np.uint32)
-        s["mesh/vertices"] = vertices
-        s["mesh/triangles"] = triangles
+        _dataset(s, "mesh/vertices", vertices, compress)
+        _dataset(s, "mesh/triangles", triangles, compress)
     a = detail.create_group("arbors")
     a.create_group("loops")
     structure = np.array(SECTIONS, dtype=np.int64)
-    points = np.zeros((N, 4))
-    distance = np.full(N, np.nan, dtype=np.float32)
+    points = np.zeros((N, 4), dtype=np.float32)
+    distance = np.zeros(N, dtype=np.float32)
     stops = [*structure[1:, 0], N]
-    roots = [start for start, _, parent in structure[1:] if parent == 0]
-    for k, root in enumerate(roots):  # the soma contour: the first node of every root, diameter 0
-        points[k] = [2, root, 0, 0]
-    for (start, _, _), stop in zip(structure[1:], stops[1:]):
+    for (start, _, _), stop, y in zip(structure, stops, SECTION_Y):
         count = stop - start
         points[start:stop, 0] = 2 + np.arange(count)
-        points[start:stop, 1] = start
+        points[start:stop, 1] = y
         points[start:stop, 3] = 2 * (0.25 + 0.05 * np.arange(count))  # the diameter of the node
         distance[start:stop] = np.arange(count)
-    # The details have no row for the soma contour: row j is the sample j + CONTOUR.
-    status = np.array(STATUS, dtype=np.uint8)[CONTOUR:]
-    d = N - CONTOUR
-    radius = points[CONTOUR:, 3] / 2
+    status = np.array(STATUS, dtype=np.uint8)
+    radius = points[:, 3] / 2
     diameters = np.repeat(2 * radius[:, None], 3, axis=1).astype(np.float32)
-    distance = distance[CONTOUR:]
     tangent, normal, binormal = np.eye(3)
-    profiles = np.full((d, RING, 3), np.nan, dtype=np.float32)
-    ellipses = np.full((d, 12), np.nan, dtype=np.float32)
-    perimeter = np.full(d, np.nan, dtype=np.float32)
+    profiles = np.full((N, RING, 3), np.nan, dtype=np.float32)
+    ellipses = np.full((N, 12), np.nan, dtype=np.float32)
+    perimeter = np.full(N, np.nan, dtype=np.float32)
     for j in np.flatnonzero(status):
-        center = points[CONTOUR + j, :3]
+        center = points[j, :3]
         profiles[j] = _circle(center, radius[j], normal, binormal)
         ellipses[j] = [radius[j], radius[j], 0, *center, *tangent, *normal]
         perimeter[j] = 2 * np.pi * radius[j]
     morphology = group.create_group(neuron)  # named after the neuron
-    morphology["points"] = points
-    morphology["points"].attrs["columns"] = "x,y,z,diameter"
-    morphology["structure"] = structure
+    if soma:
+        _dataset(morphology.create_group("soma"), "points", np.asarray(soma_points, dtype=np.float32), compress)
+    skeleton = morphology.create_group("arbors")
+    _dataset(skeleton, "points", points, compress)
+    _dataset(skeleton, "structure", structure, compress)
     a.attrs.update(smoothing_radius=np.int64(3))
-    a["diameters"] = diameters
-    a["diameters"].attrs["columns"] = "minimum,maximum,mean"
-    a["profiles"] = profiles
-    a["ellipses"] = ellipses
-    a["profile_status"] = status
-    a["perimeter"] = perimeter
-    a["path_distances_from_section_start"] = distance
-    a["section_branch"] = np.array([-1, 10, 11, 12], dtype=np.int64)
+    _dataset(a, "diameters", diameters, compress)
+    _dataset(a, "profiles", profiles, compress)
+    _dataset(a, "ellipses", ellipses, compress)
+    _dataset(a, "profile_status", status, compress)
+    _dataset(a, "perimeter", perimeter, compress)
+    _dataset(a, "path_distances_from_section_start", distance, compress)
+    _dataset(a, "section_branch", np.array([10, 11, 12], dtype=np.int64), compress)
     _describe(group, ARBORS_ATTRIBUTES, neuron)
 
 
@@ -248,10 +265,25 @@ def _root(file: h5py.File, version: tuple[int, int], neuron: str) -> None:
     file.attrs["neuron"] = neuron
 
 
-def write_morph_file(path: Path, neuron: str = "cell", soma: bool = True, version: tuple[int, int] = (1, 0)) -> Path:
+def write_morph_file(
+    path: Path,
+    neuron: str = "cell",
+    soma: bool = True,
+    version: tuple[int, int] = (1, 0),
+    mesh: bool = True,
+    soma_points: np.ndarray = SOMA,
+    compress: bool = False,
+) -> Path:
     with h5py.File(path, "w") as f:
         _root(f, version, neuron)
-        write_morphology(f.create_group("morphology"), soma=soma, neuron=neuron)
+        write_morphology(
+            f.create_group("morphology"),
+            soma=soma,
+            neuron=neuron,
+            mesh=mesh,
+            soma_points=soma_points,
+            compress=compress,
+        )
     return path
 
 

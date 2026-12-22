@@ -3,7 +3,7 @@
 
 >>> import smorph
 >>> with smorph.load("neuron.smorph") as neuron:
-...     neuron.soma.vertices, neuron.sections[0].diameters, neuron.spines[12].mesh
+...     neuron.soma.points, neuron.sections[0].diameters, neuron.spines[12].mesh
 
 Analyses, plots and 3D views belong to packages that extend these classes (see ``Neuron``).
 """

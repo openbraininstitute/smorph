@@ -1,8 +1,8 @@
-"""One section of the arbors, numbered as MorphIO numbers the sections: section ``i`` is row ``i + 1`` of
-``/morphology/<neuron>/structure``, and the samples it covers.
+"""One section of the arbors, numbered as MorphIO numbers the sections: section ``i`` is row ``i`` of
+``/morphology/<neuron>/arbors/structure``, and the samples it covers.
 
 A section runs from its offset to the offset of the next section, and its per-sample arrays are views of those
-of :class:`~smorph.Arbors`. The soma (row 0) is not a section.
+of :class:`~smorph.Arbors`.
 """
 
 from __future__ import annotations
@@ -22,15 +22,14 @@ __all__ = ["Section"]
 class Section:
     """One section: a view of the rows of its samples in the arrays of :class:`Arbors`.
 
-    ``index`` is the number of the section, as MorphIO numbers it: 0 to ``M - 2``, without the soma. Section
-    ``i`` is row ``i + 1`` of ``structure``, and ``Section.parent`` is the number of its parent, -1 for a root.
+    ``index`` is the number of the section, as MorphIO numbers it: 0 to ``M - 1``. Section ``i`` is row ``i`` of
+    ``structure``, and ``Section.parent`` is the number of its parent, -1 for a root.
     """
 
     def __init__(self, arbors: Arbors, index: int):
         self._arbors = arbors
-        #: The row of the section in ``structure`` (and in the per-section arrays): the number plus one.
-        self._row = arbors._row(index)
-        self.index = int(index)
+        #: The number of the section, its row in ``structure`` and in the per-section arrays.
+        self.index = arbors._check_section(index)
 
     def __repr__(self) -> str:
         return f"Section({self.index}, type={self.type_name}, parent={self.parent}, samples={self.number_samples})"
@@ -52,7 +51,7 @@ class Section:
     def type(self) -> SectionType | int:
         """The :class:`SectionType` of the section (``UNDEFINED``, ``AXON``, ``BASAL_DENDRITE`` or
         ``APICAL_DENDRITE``), equal to its code (0, 2, 3, 4); the plain code when it is not a known type."""
-        code = int(self._arbors.section_types[self._row])
+        code = int(self._arbors.section_types[self.index])
         return SectionType(code) if code in SECTION_TYPES else code
 
     @property
@@ -64,8 +63,7 @@ class Section:
     def parent(self) -> int:
         """The number of the parent section, -1 for a root section (it starts at the soma and has no parent
         section)."""
-        parent = int(self._arbors.section_parents[self._row])
-        return parent - 1 if parent > 0 else -1
+        return int(self._arbors.section_parents[self.index])
 
     @property
     def parent_section(self) -> Section | None:
@@ -100,7 +98,7 @@ class Section:
     @property
     def branch(self) -> int:
         """The skeleton branch of the section (``section_branch``)."""
-        return int(self._arbors.section_branch[self._row])
+        return int(self._arbors.section_branch[self.index])
 
     # Samples --------------------------------------------------------------------------------------
 
@@ -124,12 +122,6 @@ class Section:
     def _rows(self, name: str) -> np.ndarray:
         return getattr(self._arbors, name)[self.samples]
 
-    def _detail_rows(self, name: str) -> np.ndarray:
-        # The details have no row for the soma contour: the row of a sample is shifted by its samples.
-        contour = self._arbors.number_soma_contour_samples
-        start, stop = self.sample_range
-        return getattr(self._arbors, name)[start - contour : stop - contour]
-
     @property
     def points(self) -> np.ndarray:
         """``[n, 4]``: x, y, z, effective diameter of the samples of the section."""
@@ -148,34 +140,34 @@ class Section:
     @property
     def diameters(self) -> np.ndarray:
         """``[n, 3]``: minimum (node diameter), maximum, mean."""
-        return self._detail_rows("diameters")
+        return self._rows("diameters")
 
     @property
     def profiles(self) -> np.ndarray:
         """``[n, ring_points, 3]``: the contours, NaN without a profile."""
-        return self._detail_rows("profiles")
+        return self._rows("profiles")
 
     @property
     def ellipses(self) -> np.ndarray:
         """``[n, 12]``: the fitted ellipses, NaN without a profile."""
-        return self._detail_rows("ellipses")
+        return self._rows("ellipses")
 
     @property
     def profile_status(self) -> np.ndarray:
         """``[n]``: 0 none, 1 measured, 2 interpolated."""
-        return self._detail_rows("profile_status")
+        return self._rows("profile_status")
 
     @property
     def has_profile(self) -> np.ndarray:
         """bool ``[n]``."""
-        return self._detail_rows("has_profile")
+        return self._rows("has_profile")
 
     @property
     def perimeter(self) -> np.ndarray:
         """``[n]``: the perimeter of the contours, NaN without a profile."""
-        return self._detail_rows("perimeter")
+        return self._rows("perimeter")
 
     @property
     def path_distances_from_section_start(self) -> np.ndarray:
         """``[n]``: the distance of every sample along the section, from its first sample."""
-        return self._detail_rows("path_distances_from_section_start")
+        return self._rows("path_distances_from_section_start")
