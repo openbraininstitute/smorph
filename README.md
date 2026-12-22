@@ -66,7 +66,7 @@ tox                                       # everything: py312, py313, lint, chec
 tox -e py312                              # the tests on one Python (pytest arguments after --)
 tox -e lint                               # ruff format --check, ruff check, lint-imports, ty check
 tox -e format                             # formats the code and fixes what ruff can fix
-tox -e check-packaging                    # builds the wheel and the sdist: twine check, content, dependencies
+tox -e check-packaging                    # builds the wheel and the sdist, and runs twine check on them
 tox -e docs                               # builds the documentation, warnings as errors (needs the network)
 tox -e py312 -- tests/test_real_data.py                                   # on the real files of data/ (not tracked)
 SMORPH_TEST_DATA=/path/to/files tox -e py312 -- tests/test_real_data.py    # or on the files of another directory
