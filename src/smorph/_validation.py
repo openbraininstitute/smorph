@@ -301,8 +301,8 @@ def _spine_rows(report: _Report, spines: Spines) -> set[str]:
     s = len(spines)
     usable: set[str] = set()
     for group, columns in (
-        ("properties", spines.properties),
-        ("attachment", spines.attachment),
+        ("properties", spines._properties),
+        ("attachment", spines._attachment),
         ("meshes/bounds", spines.meshes.bounds),
     ):
         usable.add(group)
@@ -324,7 +324,7 @@ def _spine_rows(report: _Report, spines: Spines) -> set[str]:
         rows = len(morphologies.point_dataset(name))
         if not report.expect(rows == points, f"morphologies/{name} has {rows} rows, not {points} (those of points)."):
             usable.discard("morphologies/points")
-    table = spines.table
+    table = spines._table
     for name in ("type", "invalidity"):
         report.expect(len(table[name]) == s, f"properties/{name} has {len(table[name])} rows, not {s}.")
     report.expect(
