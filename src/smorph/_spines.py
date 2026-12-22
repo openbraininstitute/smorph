@@ -931,9 +931,9 @@ class Spine:
 
     @cached_property
     def afferent_section_id(self) -> int:
-        """The section of the morphology the spine is attached to, numbered as in SONATA, the row of
-        ``/morphology/<neuron>/structure``, so ``neuron.sections[afferent_section_id - 1]`` is the section. A spine
-        may be on any section, or on the soma (0, which is not a section). -1 for a spine that is not on the
+        """The section of the morphology the spine is attached to, numbered as in SONATA, the number of the
+        section plus one, so ``neuron.sections[afferent_section_id - 1]`` is the section. A spine may be on any
+        section, or on the soma (0, which is not a section). -1 for a spine that is not on the
         morphology. From ``attachment/afferent_section_id``."""
         return int(self._spines.afferent_section_id[self.index])
 
@@ -1349,8 +1349,8 @@ class Spines(Sequence[Spine]):
 
     @cached_property
     def afferent_section_id(self) -> np.ndarray:
-        """The section of the morphology every spine is attached to, numbered as in SONATA (the row of
-        ``/morphology/<neuron>/structure``); -1 for a spine that is not on the morphology: ``[S]``. From
+        """The section of the morphology every spine is attached to, numbered as in SONATA (the number of
+        the section plus one, 0 for the soma); -1 for a spine that is not on the morphology: ``[S]``. From
         ``attachment/afferent_section_id``."""
         return self.attachment["afferent_section_id"]
 

@@ -37,11 +37,11 @@ Notation
 ~~~~~~~~
 
 ``N``
-   rows of ``points``, the soma contour included.
+   samples of the arbors: the rows of ``arbors/points`` and of every per-sample dataset.
 ``M``
-   rows of ``structure``, the soma included (``M - 1`` sections).
-``c``
-   samples of the soma contour; ``D = N - c``.
+   sections of the arbors: the rows of ``arbors/structure`` and of ``section_branch``.
+``k``
+   points of the soma.
 ``R``
    points of a profile ring.
 ``S``
@@ -56,29 +56,43 @@ Lengths are in micrometers.
 
 .. code-block:: text
 
-   /morphology/<neuron>/points                   float64  [N, 4]     x, y, z, effective diameter
-   /morphology/<neuron>/structure                int64    [M, 3]     offset, type, parent
+   /morphology/<neuron>/soma/points              float32  [k, 4]     x, y, z, diameter
+   /morphology/<neuron>/arbors/points            float32  [N, 4]     x, y, z, effective diameter
+   /morphology/<neuron>/arbors/structure         int64    [M, 3]     offset, type, parent
    /morphology/detail/soma/mesh/vertices         float32  [V, 3]
    /morphology/detail/soma/mesh/triangles        uint32   [T, 3]
-   /morphology/detail/arbors/diameters           float32  [D, 3]     minimum, maximum, mean
-   /morphology/detail/arbors/profiles            float32  [D, R, 3]  contour of the cross-section
-   /morphology/detail/arbors/ellipses            float32  [D, 12]    see smorph.ELLIPSE_COLUMNS
-   /morphology/detail/arbors/profile_status      uint8    [D]        0 none, 1 measured, 2 interpolated
-   /morphology/detail/arbors/perimeter           float32  [D]
-   /morphology/detail/arbors/path_distances_from_section_start  float32  [D]
+   /morphology/detail/arbors/diameters           float32  [N, 3]     minimum, maximum, mean
+   /morphology/detail/arbors/profiles            float32  [N, R, 3]  contour of the cross-section
+   /morphology/detail/arbors/ellipses            float32  [N, 12]    see smorph.ELLIPSE_COLUMNS
+   /morphology/detail/arbors/profile_status      uint8    [N]        0 none, 1 measured, 2 interpolated
+   /morphology/detail/arbors/perimeter           float32  [N]
+   /morphology/detail/arbors/path_distances_from_section_start  float32  [N]
    /morphology/detail/arbors/section_branch      int64    [M]
 
-* ``/morphology/<neuron>`` has the layout of a MorphIO ``.h5`` morphology. Its ``points`` and ``structure`` are
-  contiguous and uncompressed, so that MorphIO can read the group itself.
-* Row 0 of ``structure`` is the soma: offset 0, type 1, parent -1. Its samples, the first rows of ``points``, are
-  the soma contour: one point per root section, with diameter 0. The soma is not a section.
-* The other rows are the sections. The parent of a root section is 0, and that of any other section is the row of
-  an earlier section. The types are those of MorphIO: 0 undefined, 2 axon, 3 basal dendrite, 4 apical dendrite
-  (:class:`~smorph.SectionType`).
-* The details (``detail/arbors``) have **no row for the soma contour**: row ``j`` is the sample ``j + c`` of
-  ``points``.
+``/morphology/<neuron>``
+   The skeleton: the soma points and the points and sections of the arbors. ``<neuron>`` is the root attribute
+   ``neuron``.
+``/morphology/detail``
+   What the skeleton does not hold: the mesh of the soma, and the cross-sections of the samples of the arbors.
+
+* The **soma** is ``soma/points``: ``k`` points, ``k = 1`` (the center of the soma, with its diameter) or ``k >= 3``
+  (a contour around the soma, in order, without repeating the first point). The diameter of a contour point is
+  ignored. These are the points that :meth:`smorph.Neuron.to_morphio` gives to MorphIO as its soma: one point is a
+  single-point soma, and three or more are a simple contour. The surface of the soma is the mesh in ``detail/soma``.
+* The **arbors** have no soma row and no soma points: ``arbors/points`` has only the samples of the sections, and
+  row ``i`` of ``structure`` is the section ``i``. The offset of a section is its first sample, and its samples run
+  to the offset of the next one. The parent of a root section is -1, and that of any other section is the number of
+  its parent. The types are those of MorphIO: 0 undefined, 2 axon, 3 basal dendrite, 4 apical dendrite
+  (:class:`~smorph.SectionType`); the soma (1) is not a section.
+* The sections are stored **depth-first**: a section follows its parent, and every section of the subtree of a
+  section comes before the next section that is not in it. Every section has the type of its root section.
+* The per-sample datasets of ``detail/arbors`` have the same ``N`` rows as ``arbors/points``: row ``i`` of every one
+  of them is the sample ``i``.
 * ``detail/soma`` and ``detail/arbors`` are optional. ``detail/arbors`` may have a ``loops`` subgroup, which smorph
   does not read, and the attribute ``smoothing_radius``.
+* MorphIO does not read the file: :meth:`smorph.Neuron.to_morphio` builds the MorphIO morphology from these
+  datasets. So no dataset has to be contiguous or uncompressed, and the writer can compress every dataset (gzip with
+  the shuffle filter).
 
 ``/spines``
 -----------
@@ -137,7 +151,7 @@ Frames
 ------
 
 Neuron frame
-   The soma, the arbors and ``/spines/attachment`` are in the frame of the neuron.
+   The soma points, the soma mesh, the arbors and ``/spines/attachment`` are in the frame of the neuron.
 Local frame of a spine
    The profile morphology, the skeleton reference frame and the mesh of a spine are in its own frame: the origin is
    the point of the surface of the dendrite where the spine starts (``afferent_surface``), and the Y axis is along
@@ -163,7 +177,7 @@ values as stored.
    * - A sample without a cross-section profile: ``profiles``, ``ellipses`` and ``perimeter`` of the arbors
        (``profile_status`` is 0)
      - NaN. The three diameters are then equal, and equal to the node diameter.
-   * - Row 0 of ``structure`` (the soma): parent; ``section_branch``
+   * - A root section of the arbors: parent in ``structure``
      - -1
    * - A root section of a spine tree (``morphologies``, ``skeleton_reference_frames``, ``meshes``): parent
      - -1

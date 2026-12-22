@@ -25,7 +25,8 @@ CHUNK_CACHE_SLOTS = 10007
 #: fails here with a ``FormatError`` that names it, not later with a ``KeyError`` on first access.
 REQUIRED_MEMBERS = {
     # The group of the morphology is named after the neuron (the root attribute ``neuron``).
-    "morphology/{neuron}": ("points", "structure"),
+    "morphology/{neuron}/soma": ("points",),
+    "morphology/{neuron}/arbors": ("points", "structure"),
     "morphology/detail/soma": ("mesh/vertices", "mesh/triangles"),
     "morphology/detail/arbors": (
         "diameters",
@@ -153,14 +154,21 @@ def _group(file: h5py.File, name: str, where: str) -> h5py.Group | None:
 
 def check_members(file: h5py.File, where: str, neuron: str | None) -> None:
     """Raises :class:`FormatError` when a group of the file lacks a member of :data:`REQUIRED_MEMBERS`, or when
-    the file has the details of the arbors without the group of the morphology, ``/morphology/<neuron>``."""
-    if "morphology/detail/arbors" in file:
+    the file has the details of the soma or of the arbors without the group of the morphology,
+    ``/morphology/<neuron>``."""
+    if "morphology/detail/arbors" in file or "morphology/detail/soma" in file:
         if not neuron:
             raise FormatError(
                 f"[ {where} ] has [ /morphology ] and no [ neuron ] attribute, which names its morphology group."
             )
         if neuron not in file["morphology"]:
             raise FormatError(f"[ {where} ] has no [ /morphology/{neuron} ] group (named after its neuron).")
+    for old in ("points", "structure"):
+        if neuron and f"morphology/{neuron}/{old}" in file:
+            raise FormatError(
+                f"[ {where} ] has [ /morphology/{neuron}/{old} ]: the arbors are in [ /morphology/{neuron}/arbors ] "
+                f"and the soma in [ /morphology/{neuron}/soma ]."
+            )
     for template, members in REQUIRED_MEMBERS.items():
         if "{neuron}" in template and not neuron:
             continue

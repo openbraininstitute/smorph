@@ -66,9 +66,10 @@ class Neuron:
         self._spines_group = Group(spines_group) if spines_group is not None else None
         # Known while the files are open, so that it holds after load_all() closes them.
         group = self._morphology_group
-        self._has_soma = group is not None and "detail/soma" in group
         name = self._morphology_name
-        self._has_arbors = group is not None and bool(name) and name in group and "detail/arbors" in group
+        self._has_soma = group is not None and bool(name) and f"{name}/soma" in group
+        self._has_soma_mesh = group is not None and "detail/soma" in group
+        self._has_arbors = group is not None and bool(name) and f"{name}/arbors" in group and "detail/arbors" in group
 
     def __repr__(self) -> str:
         parts = [
@@ -89,12 +90,12 @@ class Neuron:
 
     @property
     def has_soma(self) -> bool:
-        """Whether the files have a soma mesh (``/morphology/detail/soma``)."""
+        """Whether the files have a soma (``/morphology/<neuron>/soma``)."""
         return self._has_soma
 
     @property
     def has_arbors(self) -> bool:
-        """Whether the files have arbors (``/morphology/<neuron>`` and ``/morphology/detail/arbors``)."""
+        """Whether the files have arbors (``/morphology/<neuron>/arbors`` and ``/morphology/detail/arbors``)."""
         return self._has_arbors
 
     @property
@@ -104,19 +105,22 @@ class Neuron:
 
     @cached_property
     def soma(self) -> Soma | None:
-        """``/morphology/detail/soma``, or ``None`` (no morphology, or no soma mesh)."""
-        if self._morphology_group is None or not self.has_soma:
+        """``/morphology/<neuron>/soma`` and, when the files have it, the mesh ``/morphology/detail/soma``, or ``None``
+        (no morphology, or no soma)."""
+        if self._morphology_group is None or self._morphology_name is None or not self.has_soma:
             return None
-        return self.soma_class(self._morphology_group.child("detail/soma"))
+        mesh = self._morphology_group.child("detail/soma") if self._has_soma_mesh else None
+        return self.soma_class(self._morphology_group.child(f"{self._morphology_name}/soma"), mesh)
 
     @cached_property
     def arbors(self) -> Arbors | None:
-        """``/morphology/<neuron>`` and ``/morphology/detail/arbors``, or ``None`` when the neuron was read
+        """``/morphology/<neuron>/arbors`` and ``/morphology/detail/arbors``, or ``None`` when the neuron was read
         without its morphology."""
         if self._morphology_group is None or self._morphology_name is None or not self.has_arbors:
             return None
         return self.arbors_class(
-            self._morphology_group.child(self._morphology_name), self._morphology_group.child("detail/arbors")
+            self._morphology_group.child(f"{self._morphology_name}/arbors"),
+            self._morphology_group.child("detail/arbors"),
         )
 
     @property
@@ -126,9 +130,12 @@ class Neuron:
         return None if self.arbors is None else self.arbors.sections
 
     def to_morphio(self, mutable: bool = False) -> morphio.Morphology | morphio.mut.Morphology | None:
-        """The arbors as a MorphIO morphology (:meth:`Arbors.to_morphio <smorph.Arbors.to_morphio>`), or ``None``
-        when the neuron has no arbors. MorphIO reads the group ``/morphology/<neuron>`` of the file."""
-        return None if self.arbors is None else self.arbors.to_morphio(mutable)
+        """The neuron as a MorphIO morphology, or ``None`` when it has no arbors: its soma (the points of
+        :attr:`soma`, when it has one) and its arbors (:meth:`Arbors.to_morphio <smorph.Arbors.to_morphio>`).
+        Raises:
+            FormatError: The soma has two points, or fewer than one: MorphIO takes one point or three or more.
+        """
+        return None if self.arbors is None else self.arbors.to_morphio(mutable, soma=self.soma)
 
     @cached_property
     def spines(self) -> Spines | None:
@@ -146,9 +153,10 @@ class Neuron:
 
     def load_all(self) -> Neuron:
         """Reads every dataset of the soma, the arbors and the spines, then closes the files."""
-        for component in (self.soma, self.spines):
-            if component is not None:
-                component._group.preload()
+        if self.soma is not None:
+            self.soma.preload()
+        if self.spines is not None:
+            self.spines._group.preload()
         if self.arbors is not None:
             self.arbors.preload()
         self.close()

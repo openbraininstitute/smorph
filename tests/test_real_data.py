@@ -21,21 +21,14 @@ pytestmark = pytest.mark.skipif(
 )
 
 
-def _morphio_reads_the_group(path: Path, neuron: smorph.Neuron) -> None:
-    """MorphIO reads ``/morphology/<neuron>`` when ``points`` is uncompressed, as the format requires. A file
-    written before that has a compressed ``points``, and ``to_morphio`` says what is wrong."""
-    import h5py
-
-    with h5py.File(path) as f:
-        compressed = f[f"morphology/{neuron.name}/points"].compression is not None
-    if compressed:
-        with pytest.raises(smorph.FormatError, match="contiguous and uncompressed"):
-            neuron.to_morphio()
-        return
+def _the_morphio_morphology_is_that_of_the_arbors(neuron: smorph.Neuron) -> None:
+    """The morphology that ``to_morphio`` builds has the sections of the arbors, with their numbers and their points."""
     morphology = neuron.to_morphio()
     assert len(morphology.sections) == len(neuron.arbors.sections)
     for section in neuron.arbors.sections:
         np.testing.assert_allclose(morphology.section(section.index).points, section.xyz, atol=1e-3)
+    if neuron.soma is not None:
+        assert len(morphology.soma.points) == neuron.soma.number_points
 
 
 @pytest.mark.parametrize("path", PATHS, ids=lambda p: p.name)
@@ -51,11 +44,10 @@ def test_real_file(path: Path):
             assert len(n.spines.to_morphio().root_sections) == sum(s.has_profiles for s in n.spines)
         if n.arbors is not None:
             arbors = n.arbors
-            _morphio_reads_the_group(path, n)
-            # The samples of the sections are all the samples but those of the soma contour.
-            contour = arbors.number_soma_contour_samples
-            assert sum(s.number_samples for s in arbors.sections) == arbors.number_sample_rows - contour
-            assert len(arbors.sections) == arbors.number_section_rows - 1
+            _the_morphio_morphology_is_that_of_the_arbors(n)
+            # The samples of the sections are all the samples.
+            assert sum(s.number_samples for s in arbors.sections) == arbors.number_samples
+            assert len(arbors.sections) == arbors.number_sections
 
 
 #: The directories and prefixes that have both the ``.morph`` and the ``.spines`` file of a neuron.

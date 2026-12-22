@@ -25,7 +25,7 @@ def test_lazy_reads_need_the_file(files):
     arbors, spines = n.arbors, n.spines
     points = arbors.points  # read while open: kept
     n.close()
-    assert points.shape[0] == 11
+    assert points.shape[0] == 9
     np.testing.assert_array_equal(arbors.points, points)
     with pytest.raises(ValueError, match="closed"):
         _ = arbors.diameters
@@ -80,7 +80,7 @@ def test_a_missing_name_after_load_all_is_a_key_error(files):
         with pytest.raises(KeyError, match="nope"):
             call()
     assert "nope" not in group
-    assert group.shape("profile_status") == (n.arbors.number_detail_rows,)
+    assert group.shape("profile_status") == (n.arbors.number_samples,)
     # An open file that is then closed (no load_all) still says so.
     m = smorph.load(files["smorph"])
     arbors = m.arbors

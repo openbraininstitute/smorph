@@ -1,28 +1,26 @@
-"""The arbors as a MorphIO morphology: MorphIO reads the group ``/morphology/<neuron>`` of the file.
-
-The group has the layout of an ``.h5`` morphology, so ``morphio.Collection(path).load(f"morphology/{neuron}")``
-reads it. For that, ``points`` and ``structure`` are contiguous and uncompressed in the files: the
-HDF5 library that MorphIO bundles cannot decode gzip. MorphIO opens the file by its path, so
-the neuron may be closed (:meth:`~smorph.Neuron.close`, :meth:`~smorph.Neuron.load_all`). MorphIO is imported here,
-the first time a morphology is asked for, and not by ``import smorph``.
-
-How the rows map to MorphIO:
-
-- The soma is the soma contour (row 0 of ``structure``): a ``SOMA_SIMPLE_CONTOUR`` of 3 points or more. MorphIO
-  rejects a contour of a single point (a neuron with a single root), as it does for any ``.h5`` morphology.
-- The section of row ``r`` of ``structure`` is the MorphIO section ``r - 1``: MorphIO numbers the sections
-  from 0 and does not count the soma. A root section (``parent == 0``) has no parent in MorphIO.
+"""The arbors, and the soma, as a MorphIO morphology.
+MorphIO does not read the file: the morphology is built from the datasets (``points`` and ``structure`` of the arbors,
+``points`` of the soma) with ``morphio.mut``, so that no dataset has to be uncompressed. MorphIO is imported here, the
+first time a morphology is asked for, and not by ``import smorph``.
+How the datasets map to MorphIO:
+- The soma is the points of :class:`~smorph.Soma`: one point is a ``SOMA_SINGLE_POINT`` (with its diameter), and three
+  or more are a ``SOMA_SIMPLE_CONTOUR``. Without a soma, the morphology has none. MorphIO takes no soma of two points.
+- The section ``i`` of the arbors (row ``i`` of ``structure``) is the MorphIO section ``i``: the sections are stored
+  depth-first, which is the numbering of an immutable MorphIO morphology (it numbers a mutable one in the order the
+  sections are appended, which is the same). A root section (``parent == -1``) has no parent in MorphIO.
 - The fourth column of ``points`` is the diameter of every point.
-- MorphIO stores the points as float32, so they are rounded.
+- MorphIO stores the points as float32, as the file does.
 - MorphIO has only the points and the sections. The details of the samples (profiles, ellipses, the
   diameters) and the soma mesh stay on the smorph objects.
-- MorphIO does not check the tree: a section whose parent is not an earlier section gives a wrong morphology
-  without an error. :func:`smorph.validate` reports it (``arbors.sections``).
+- MorphIO does not check the tree: :func:`smorph.validate` reports a section whose parent is not an earlier section
+  or whose order is not depth-first (``arbors.sections``).
 """
 
 from __future__ import annotations
 
 from typing import TYPE_CHECKING
+
+import numpy as np
 
 from ._io import FormatError
 
@@ -31,13 +29,12 @@ if TYPE_CHECKING:
     import morphio.mut
 
     from ._arbors import Arbors
-
+    from ._soma import Soma
 __all__ = ["require_morphio", "to_morphio"]
 
 
 def require_morphio() -> None:
     """Raises :class:`ImportError`, naming the extra to install, when MorphIO cannot be imported.
-
     MorphIO is an optional dependency (``pip install "smorph[morphio]"``): only the conversions to a MorphIO
     morphology import it.
     """
@@ -51,27 +48,46 @@ def require_morphio() -> None:
         ) from error
 
 
-def to_morphio(arbors: Arbors, mutable: bool = False) -> morphio.Morphology | morphio.mut.Morphology:
-    """The morphology that MorphIO reads from the group of the arbors: immutable (``morphio.Morphology``) or,
-    with ``mutable=True``, mutable (``morphio.mut.Morphology``).
+def _set_soma(morphology: morphio.mut.Morphology, soma: Soma) -> None:
+    import morphio
 
+    points = np.asarray(soma.points, dtype=np.float32)
+    count = len(points)
+    if count != 1 and count < 3:
+        raise FormatError(f"The soma has {count} points: MorphIO takes one point, or three or more.")
+    morphology.soma.points = np.ascontiguousarray(points[:, :3])
+    morphology.soma.diameters = np.ascontiguousarray(points[:, 3])
+    morphology.soma.type = morphio.SomaType.SOMA_SINGLE_POINT if count == 1 else morphio.SomaType.SOMA_SIMPLE_CONTOUR
+
+
+def to_morphio(
+    arbors: Arbors, mutable: bool = False, soma: Soma | None = None
+) -> morphio.Morphology | morphio.mut.Morphology:
+    """The morphology of the arbors, and of the soma when it is given: immutable (``morphio.Morphology``) or, with
+    ``mutable=True``, mutable (``morphio.mut.Morphology``).
     Raises:
         ImportError: MorphIO is not installed (``pip install "smorph[morphio]"``).
-        FormatError: MorphIO cannot read the group: ``points`` or ``structure`` is compressed, or the group
-            is not in the file. An error of MorphIO about the
-            morphology itself (a soma contour of a single point) is raised as it is.
+        FormatError: The soma has two points, or none.
     """
     require_morphio()
     import morphio
     import morphio.mut
 
-    group = arbors._neuron
-    try:
-        morphology = morphio.Collection(group.filename).load(group.path.lstrip("/"))
-    except RuntimeError as error:
-        reason = str(error).rstrip(".")
-        raise FormatError(
-            f"[ {group.filename} ] MorphIO cannot read the group [ {group.path} ]: {reason}. points and structure "
-            "must be contiguous and uncompressed: MorphIO's HDF5 cannot decode gzip."
-        ) from error
-    return morphio.mut.Morphology(morphology) if mutable else morphology
+    morphology = morphio.mut.Morphology()
+    if soma is not None:
+        _set_soma(morphology, soma)
+    points = np.asarray(arbors.points, dtype=np.float32)
+    offsets, types, parents = arbors.section_offsets, arbors.section_types, arbors.section_parents
+    stops = arbors.section_stops
+    built: list[morphio.mut.Section] = []
+    for number in range(len(offsets)):
+        start, stop = int(offsets[number]), int(stops[number])
+        level = morphio.PointLevel(
+            np.ascontiguousarray(points[start:stop, :3]), np.ascontiguousarray(points[start:stop, 3])
+        )
+        kind = morphio.SectionType(int(types[number]))
+        parent = int(parents[number])
+        built.append(
+            morphology.append_root_section(level, kind) if parent < 0 else built[parent].append_section(level, kind)
+        )
+    return morphology if mutable else morphio.Morphology(morphology)
