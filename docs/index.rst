@@ -1,7 +1,7 @@
 smorph
 ======
 
-.. image:: _static/smorph-banner.png
+.. image:: _static/smorph-banner.svg
    :alt: SMorph: a library for reading skeletonized neuron morphologies with segmented spines
    :width: 100%
    :class: dark-light
