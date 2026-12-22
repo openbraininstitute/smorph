@@ -57,7 +57,7 @@ __all__ = ["ELLIPSE_COLUMNS", "INTERPOLATED", "MEASURED", "NO_PROFILE", "Arbors"
 #: The values of ``profile_status``.
 NO_PROFILE, MEASURED, INTERPOLATED = 0, 1, 2
 
-#: The columns of ``ellipses``. The major axis is not stored: it is
+#: The columns of ``ellipses``. The major axis is not stored; it is
 #: ``cos(orientation) normal + sin(orientation) (tangent x normal)``.
 ELLIPSE_COLUMNS = {
     "semi_major": 0,
@@ -77,7 +77,7 @@ class Arbors:
     the module documentation.
     """
 
-    #: The class of the sections (:attr:`sections`): a package that extends the readers sets it to its
+    #: The class of the sections (:attr:`sections`). A package that extends the readers sets it to its
     #: subclass of :class:`Section`.
     section_class: type[Section] = Section
 
@@ -144,7 +144,7 @@ class Arbors:
 
     @property
     def number_soma_contour_samples(self) -> int:
-        """The samples of the soma section (row 0 of ``structure``): the soma contour, one per root."""
+        """The samples of the soma section (row 0 of ``structure``), the soma contour, one per root."""
         return int(self.section_stops[0]) if self.number_section_rows else 0
 
     @property
@@ -181,7 +181,7 @@ class Arbors:
 
     @property
     def number_detail_rows(self) -> int:
-        """``D = N - c``, the rows of the details: the samples that are not the soma contour."""
+        """``D = N - c``, the rows of the details (the samples that are not the soma contour)."""
         return int(self._group.shape("profile_status")[0])
 
     def detail_row(self, sample: int) -> int:
@@ -311,8 +311,8 @@ class Arbors:
 
     @cached_property
     def sections(self) -> Sections:
-        """The sections, numbered as MorphIO numbers them: 0 to ``M - 2``, section ``i`` being row ``i + 1`` of
-        ``structure``. The soma is not one."""
+        """The sections, numbered as MorphIO numbers them (0 to ``M - 2``, section ``i`` being row ``i + 1`` of
+        ``structure``). The soma is not one."""
         return Sections(self)
 
     def section_of_sample(self, sample: int) -> int:

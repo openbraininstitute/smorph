@@ -1,4 +1,4 @@
-"""Sphinx configuration of the smorph documentation (shared by GitHub Pages and Read the Docs)."""
+"""Sphinx configuration of the smorph documentation."""
 
 from importlib.metadata import version as _version
 
@@ -38,20 +38,6 @@ autodoc_preserve_defaults = True
 napoleon_google_docstring = True
 napoleon_numpy_docstring = False
 napoleon_use_rtype = False
-
-# The docstrings of the properties and of the attributes start with a sentence that has a colon ("The name of the
-# type: ``mushroom``, ..."). Napoleon reads such a line as "type: description" and turns the sentence into a type,
-# which breaks the references. Keep the whole docstring as the description. (Napoleon is pinned in pyproject.toml.)
-from sphinx.ext.napoleon.docstring import GoogleDocstring  # noqa: E402
-
-
-def _consume_inline_attribute(self):
-    first = self._lines.next()
-    lines = [first, *self._dedent(self._consume_to_end())]
-    return "", self.__class__(lines, self._config).lines()
-
-
-GoogleDocstring._consume_inline_attribute = _consume_inline_attribute
 
 # The constructors of the components take the internal readers of the files (``smorph.load`` builds them): these
 # classes are not part of the public API.

@@ -75,7 +75,7 @@ class Sections:
 
     @property
     def indices(self) -> np.ndarray:
-        """The numbers of the sections: ``0`` to ``M - 2``."""
+        """The numbers of the sections, ``0`` to ``M - 2``."""
         return np.arange(len(self))
 
     def of_type(self, section_type: TypeArgument) -> list[Section]:

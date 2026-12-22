@@ -82,7 +82,7 @@ class Issue:
     """One failed invariant: the component (``soma``, ``arbors``, ``spines``), what failed, and the identifier of
     the invariant it breaks (a key of ``smorph._validation.INVARIANTS``)."""
 
-    #: The component that failed: ``soma``, ``arbors`` or ``spines``.
+    #: The component that failed (``soma``, ``arbors`` or ``spines``).
     component: str
     #: What failed.
     message: str

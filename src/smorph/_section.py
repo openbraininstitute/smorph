@@ -79,7 +79,7 @@ class Section:
 
     @property
     def number_children(self) -> int:
-        """The number of child sections: 0 for a terminal section, 2 at a bifurcation."""
+        """The number of child sections (0 for a terminal section, 2 at a bifurcation)."""
         return len(self._arbors.section_children(self.index))
 
     @property

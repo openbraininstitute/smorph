@@ -29,7 +29,7 @@ class SectionType(IntEnum):
 
     #: A branch of no known type (code 0).
     UNDEFINED = 0
-    #: The soma (code 1): row 0 of ``structure``, never a section.
+    #: The soma (code 1), row 0 of ``structure``; never a section.
     SOMA = 1
     #: An axon (code 2).
     AXON = 2
@@ -40,7 +40,7 @@ class SectionType(IntEnum):
 
     @property
     def label(self) -> str:
-        """The name for a figure or a table: ``"basal dendrite"``."""
+        """The name for a figure or a table (``"basal dendrite"``)."""
         return self.name.lower().replace("_", " ")
 
     @classmethod
@@ -90,12 +90,12 @@ class SectionType(IntEnum):
 #: which is not a section.
 SECTION_TYPES = {int(member): member.name.lower() for member in SectionType}
 
-#: The types of the sections and of the arbors: every section type but the soma.
+#: The types of the sections and of the arbors, every section type but the soma.
 ARBOR_TYPES = (SectionType.UNDEFINED, SectionType.AXON, SectionType.BASAL_DENDRITE, SectionType.APICAL_DENDRITE)
 
-#: The two dendrite types, for a ``type`` argument: ``arbors.sections.of_type(DENDRITES)``.
+#: The two dendrite types, for a ``type`` argument (``arbors.sections.of_type(DENDRITES)``).
 DENDRITES = (SectionType.BASAL_DENDRITE, SectionType.APICAL_DENDRITE)
 
-#: What a ``type`` argument accepts: ``None`` (every type), a :class:`SectionType`, its code, its name,
+#: What a ``type`` argument accepts, ``None`` (every type), a :class:`SectionType`, its code, its name,
 #: or a collection of them.
 TypeArgument = SectionType | int | np.integer | str | Iterable[SectionType | int | np.integer | str] | None

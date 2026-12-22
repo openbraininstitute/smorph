@@ -122,7 +122,7 @@ class MeshRegion:
         self._mesh = mesh
         #: The row of the region among the regions of the spine.
         self.index = index
-        #: The type of the region: 0 undefined, 1 base, 2 neck, 3 head.
+        #: The type of the region (0 undefined, 1 base, 2 neck, 3 head).
         self.type = int(mesh.structure[index, 1])
         #: The parent region, local to the spine; -1 for a root.
         self.parent = int(mesh.structure[index, 2])
@@ -134,7 +134,7 @@ class MeshRegion:
 
     @property
     def type_name(self) -> str:
-        """The name of the type: ``undefined``, ``base``, ``neck`` or ``head``."""
+        """The name of the type (``undefined``, ``base``, ``neck`` or ``head``)."""
         names = self._mesh.region_names
         return names[self.type] if 0 <= self.type < len(names) else f"type_{self.type}"
 
@@ -291,7 +291,7 @@ class SpineMeshes:
 
     @cached_property
     def roots(self) -> np.ndarray:
-        """The first region of every spine: the rows of ``structure`` without a parent."""
+        """The first region of every spine (the rows of ``structure`` without a parent)."""
         return freeze(np.flatnonzero(self.structure[:, 2] < 0))
 
     @cached_property
@@ -332,7 +332,7 @@ class SpineMeshes:
 
     @cached_property
     def bounds(self) -> dict[str, np.ndarray]:
-        """``meshes/bounds``: ``aabb`` ``[S, 6]``, ``obb/center`` ``[S, 3]``, ``obb/axes`` and
+        """The group ``meshes/bounds``, with ``aabb`` ``[S, 6]``, ``obb/center`` ``[S, 3]``, ``obb/axes`` and
         ``obb/orientations`` ``[S, 3, 3]``, ``obb/extents`` ``[S, 3]``, in the local frame (the
         orientations in the neuron frame); NaN for a spine without a box."""
         return _read_all(self._group.child("bounds"))
@@ -586,7 +586,7 @@ class ProfileSection:
         self._morphology = morphology
         self.index = index
         sections = morphology._sections
-        #: The region of the section: 0 undefined, 1 base, 2 neck, 3 head.
+        #: The region of the section (0 undefined, 1 base, 2 neck, 3 head).
         self.type = int(sections.types[index])
         #: The parent section, local to the spine; -1 for the root section.
         self.parent = int(sections.parents[index])
@@ -605,7 +605,7 @@ class ProfileSection:
 
     @property
     def type_name(self) -> str:
-        """The name of the region: ``undefined``, ``base``, ``neck`` or ``head``."""
+        """The name of the region (``undefined``, ``base``, ``neck`` or ``head``)."""
         return REGION_NAMES[self.type] if 0 <= self.type < len(REGION_NAMES) else f"type_{self.type}"
 
     @property
@@ -720,7 +720,7 @@ class SpineMorphology:
 
     @property
     def section_types(self) -> np.ndarray:
-        """The region of every section: 0 undefined, 1 base, 2 neck, 3 head."""
+        """The region of every section (0 undefined, 1 base, 2 neck, 3 head)."""
         return self._sections.types
 
     @property
@@ -834,7 +834,7 @@ class Spine:
 
     def __init__(self, spines: Spines, index: int):
         self._spines = spines
-        #: The row of the spine: its index.
+        #: The row of the spine, its index.
         self.index = index
 
     def __repr__(self) -> str:
@@ -853,7 +853,7 @@ class Spine:
 
     @property
     def type(self) -> str:
-        """The name of the type: ``mushroom``, ``thin``, ..."""
+        """The name of the type (``mushroom``, ``thin``, ...)."""
         return str(self._column("type"))
 
     @property
@@ -868,12 +868,12 @@ class Spine:
 
     @property
     def invalidity(self) -> str:
-        """The name of the reason the spine is not valid: ``valid``, ``no_mesh``, ..."""
+        """The name of the reason the spine is not valid (``valid``, ``no_mesh``, ...)."""
         return str(self._column("invalidity"))
 
     @property
     def invalidity_code(self) -> int:
-        """The code of ``properties/invalidity``: 0 for a valid spine."""
+        """The code of ``properties/invalidity`` (0 for a valid spine)."""
         return int(self._column("invalidity_code"))
 
     @property
@@ -904,7 +904,7 @@ class Spine:
 
     @property
     def origin(self) -> np.ndarray:
-        """The origin of the spine frame, ``afferent_surface``: ``[3]``."""
+        """The origin of the spine frame, ``afferent_surface``, shape ``[3]``."""
         a = self._spines.attachment
         return np.array([a[f"afferent_surface_{axis}"][self.index] for axis in "xyz"], dtype=np.float64)
 
@@ -931,7 +931,7 @@ class Spine:
 
     @cached_property
     def afferent_section_id(self) -> int:
-        """The section of the morphology the spine is attached to, numbered as in SONATA: the row of
+        """The section of the morphology the spine is attached to, numbered as in SONATA, the row of
         ``/morphology/<neuron>/structure``, so ``neuron.sections[afferent_section_id - 1]`` is the section. A spine
         may be on any section, or on the soma (0, which is not a section). -1 for a spine that is not on the
         morphology. From ``attachment/afferent_section_id``."""
@@ -975,7 +975,7 @@ class Spine:
 
     @cached_property
     def afferent_surface_x(self) -> float:
-        """The x of the point of the surface of the dendrite where the spine starts, in µm: the origin of the frame
+        """The x of the point of the surface of the dendrite where the spine starts, in µm, the origin of the frame
         of the spine. Never NaN. From ``attachment/afferent_surface_x``."""
         return float(self._spines.afferent_surface_x[self.index])
 
@@ -1013,7 +1013,7 @@ class Spine:
     # The box of the mesh (``meshes/bounds``), in the local frame of the spine.
     @cached_property
     def aabb(self) -> np.ndarray:
-        """The axis-aligned bounding box of the mesh, ``[6]``: ``xmin, ymin, zmin, xmax, ymax, zmax``, in µm; NaN
+        """The axis-aligned bounding box of the mesh, shape ``[6]``, ``xmin, ymin, zmin, xmax, ymax, zmax``, in µm; NaN
         without a mesh. From ``meshes/bounds/aabb``."""
         return freeze(np.asarray(self._spines.aabbs[self.index], dtype=np.float64))
 
@@ -1042,7 +1042,7 @@ class Spine:
 
     @property
     def length(self) -> float:
-        """The length of the spine: the long side of its oriented bounding box (``obb_extents[0]``), in µm; NaN
+        """The length of the spine, the long side of its oriented bounding box (``obb_extents[0]``), in µm; NaN
         for a spine without a box. From ``meshes/bounds/obb/extents``."""
         return float(self.obb_extents[0])
 
@@ -1122,16 +1122,16 @@ class Spine:
 
     @property
     def number_of_heads(self) -> int:
-        """The number of heads of the spine: the head regions of its mesh when it has more than one, else the head
-        sections of its profile morphology, else the head region of its mesh (1) or none (0). 0 for a spine without a
-        mesh and without profiles."""
+        """The number of heads of the spine, given by the head regions of its mesh when it has more than one, else
+        the head sections of its profile morphology, else the head region of its mesh (1) or none (0). 0 for a spine
+        without a mesh and without profiles."""
         return self._number_of_parts(HEAD)
 
     @property
     def number_of_necks(self) -> int:
-        """The number of necks of the spine: the neck regions of its mesh when it has more than one, else the neck
-        sections of its profile morphology, else the neck region of its mesh (1) or none (0). A stubby spine has
-        none."""
+        """The number of necks of the spine, given by the neck regions of its mesh when it has more than one, else
+        the neck sections of its profile morphology, else the neck region of its mesh (1) or none (0). A stubby spine
+        has none."""
         return self._number_of_parts(NECK)
 
     def head_faces(self) -> list[np.ndarray]:
@@ -1149,7 +1149,7 @@ class Spine:
 class Spines(Sequence[Spine]):
     """The spines of a neuron, indexed by their row (their index)."""
 
-    #: The class of the spines: a package that extends the readers sets it to its subclass of :class:`Spine`.
+    #: The class of the spines. A package that extends the readers sets it to its subclass of :class:`Spine`.
     spine_class: type[Spine] = Spine
 
     def __init__(self, group: Group):
@@ -1167,7 +1167,7 @@ class Spines(Sequence[Spine]):
 
     @property
     def number_spines(self) -> int:
-        """The number of spines: the ``number_spines`` attribute, or the rows of ``properties/type``."""
+        """The number of spines, from the ``number_spines`` attribute or the rows of ``properties/type``."""
         return int(self.attributes.get("number_spines", self._group.shape("properties/type")[0]))
 
     @property
@@ -1177,7 +1177,7 @@ class Spines(Sequence[Spine]):
 
     @property
     def frame(self) -> str | None:
-        """The ``frame`` attribute of ``/spines``: a sentence that states the frames of the datasets."""
+        """The ``frame`` attribute of ``/spines``, a sentence that states the frames of the datasets."""
         return self.attributes.get("frame")
 
     # The sequence ---------------------------------------------------------------------------------
@@ -1261,29 +1261,29 @@ class Spines(Sequence[Spine]):
 
     @cached_property
     def morphologies(self) -> SpineMorphologies:
-        """``/spines/morphologies``: the profile morphology of every spine."""
+        """The group ``/spines/morphologies``, the profile morphology of every spine."""
         return SpineMorphologies(self._group.child("morphologies"))
 
     @cached_property
     def skeleton_reference_frames(self) -> SpineSkeletonReferenceFrames:
-        """``/spines/skeleton_reference_frames``: the skeleton reference frame of every spine."""
+        """The group ``/spines/skeleton_reference_frames``, the skeleton reference frame of every spine."""
         return SpineSkeletonReferenceFrames(self._group.child("skeleton_reference_frames"))
 
     @cached_property
     def meshes(self) -> SpineMeshes:
-        """``/spines/meshes``: the meshes of every spine, their regions and their bounds."""
+        """The group ``/spines/meshes``, the meshes of every spine, their regions and their bounds."""
         return SpineMeshes(self._group.child("meshes"))
 
     @cached_property
     def type_names(self) -> tuple[str, ...]:
-        """The names of the spine types of the file (``mushroom``, ``thin``, ...): the ``type_names`` attribute of
+        """The names of the spine types of the file (``mushroom``, ``thin``, ...), from the ``type_names`` attribute of
         ``properties/type``, or :data:`SPINE_TYPES`. A spine whose letter is not listed has the type ``undefined``."""
         stored = self._group.child("properties").attributes("type").get("type_names", SPINE_TYPES)
         return tuple(dict.fromkeys([*map(str, stored), "undefined"]))
 
     @cached_property
     def table(self) -> dict[str, np.ndarray]:
-        """The properties of the spines, one array of ``S`` rows per column: ``type`` (the name),
+        """The properties of the spines, one array of ``S`` rows per column, namely ``type`` (the name),
         ``type_letter``, ``valid``, ``invalidity`` (the name), ``invalidity_code`` and ``mesh_index`` (the number
         among the spines with a mesh, -1 without one)."""
         properties = self._group.child("properties")
@@ -1311,39 +1311,39 @@ class Spines(Sequence[Spine]):
 
     @property
     def types(self) -> np.ndarray:
-        """The name of the type of every spine (``mushroom``, ``thin``, ...): ``[S]``."""
+        """The name of the type of every spine (``mushroom``, ``thin``, ...), shape ``[S]``."""
         return self.table["type"]
 
     @property
     def type_letters(self) -> np.ndarray:
-        """The letter of the type of every spine, as stored in ``properties/type``: ``[S]``."""
+        """The letter of the type of every spine, as stored in ``properties/type``, shape ``[S]``."""
         return self.table["type_letter"]
 
     @property
     def valid(self) -> np.ndarray:
-        """Whether every spine is valid (``invalidity == 0``): ``[S]``."""
+        """Whether every spine is valid (``invalidity == 0``), shape ``[S]``."""
         return self.table["valid"]
 
     @property
     def invalidities(self) -> np.ndarray:
-        """The name of the reason every spine is not valid: ``valid``, ``no_mesh``, ...: ``[S]``."""
+        """The name of the reason every spine is not valid (``valid``, ``no_mesh``, ...), shape ``[S]``."""
         return self.table["invalidity"]
 
     @property
     def invalidity_codes(self) -> np.ndarray:
-        """The code of ``properties/invalidity`` of every spine: 0 for a valid spine: ``[S]``."""
+        """The code of ``properties/invalidity`` of every spine (0 for a valid spine), shape ``[S]``."""
         return self.table["invalidity_code"]
 
     @property
     def mesh_indices(self) -> np.ndarray:
-        """The number of every spine among the spines with a mesh; -1 without a mesh: ``[S]``."""
+        """The number of every spine among the spines with a mesh; -1 without a mesh, shape ``[S]``."""
         return self.table["mesh_index"]
 
     # ``attachment``: where every spine is attached to the morphology, with the afferent names of SONATA, and the
     # rotation of its frame.
     @cached_property
     def rotation_quaternions(self) -> np.ndarray:
-        """The rotation of the frame of every spine as stored, a quaternion: ``[S, 4]``;
+        """The rotation of the frame of every spine as stored, a quaternion of shape ``[S, 4]``;
         :attr:`Spine.rotation` is the matrix of one spine. From ``attachment/rotation_quaternion``."""
         return self.attachment["rotation_quaternion"]
 
@@ -1356,62 +1356,62 @@ class Spines(Sequence[Spine]):
 
     @cached_property
     def afferent_section_pos(self) -> np.ndarray:
-        """The position of the attachment of every spine along its section, from 0 to 1: ``[S]``. From
+        """The position of the attachment of every spine along its section, from 0 to 1, shape ``[S]``. From
         ``attachment/afferent_section_pos``."""
         return self.attachment["afferent_section_pos"]
 
     @cached_property
     def afferent_segment_id(self) -> np.ndarray:
-        """The segment of its section every spine is attached to; -1 for a spine not on the morphology: ``[S]``.
+        """The segment of its section every spine is attached to; -1 for a spine not on the morphology, shape ``[S]``.
         From ``attachment/afferent_segment_id``."""
         return self.attachment["afferent_segment_id"]
 
     @cached_property
     def afferent_segment_offset(self) -> np.ndarray:
-        """The distance from the start of the segment to the attachment of every spine, in µm: ``[S]``. From
+        """The distance from the start of the segment to the attachment of every spine, in µm, shape ``[S]``. From
         ``attachment/afferent_segment_offset``."""
         return self.attachment["afferent_segment_offset"]
 
     @cached_property
     def afferent_center_x(self) -> np.ndarray:
-        """The x of the attachment of every spine projected on the centerline of the dendrite, in µm: ``[S]``. From
-        ``attachment/afferent_center_x``."""
+        """The x of the attachment of every spine projected on the centerline of the dendrite, in µm, shape
+        ``[S]``. From ``attachment/afferent_center_x``."""
         return self.attachment["afferent_center_x"]
 
     @cached_property
     def afferent_center_y(self) -> np.ndarray:
-        """The y of the attachment of every spine projected on the centerline of the dendrite, in µm: ``[S]``. From
-        ``attachment/afferent_center_y``."""
+        """The y of the attachment of every spine projected on the centerline of the dendrite, in µm, shape
+        ``[S]``. From ``attachment/afferent_center_y``."""
         return self.attachment["afferent_center_y"]
 
     @cached_property
     def afferent_center_z(self) -> np.ndarray:
-        """The z of the attachment of every spine projected on the centerline of the dendrite, in µm: ``[S]``. From
-        ``attachment/afferent_center_z``."""
+        """The z of the attachment of every spine projected on the centerline of the dendrite, in µm, shape
+        ``[S]``. From ``attachment/afferent_center_z``."""
         return self.attachment["afferent_center_z"]
 
     @cached_property
     def afferent_surface_x(self) -> np.ndarray:
-        """The x of the point of the surface of the dendrite where every spine starts, in µm: ``[S]``. From
+        """The x of the point of the surface of the dendrite where every spine starts, in µm, shape ``[S]``. From
         ``attachment/afferent_surface_x``."""
         return self.attachment["afferent_surface_x"]
 
     @cached_property
     def afferent_surface_y(self) -> np.ndarray:
-        """The y of the point of the surface of the dendrite where every spine starts, in µm: ``[S]``. From
+        """The y of the point of the surface of the dendrite where every spine starts, in µm, shape ``[S]``. From
         ``attachment/afferent_surface_y``."""
         return self.attachment["afferent_surface_y"]
 
     @cached_property
     def afferent_surface_z(self) -> np.ndarray:
-        """The z of the point of the surface of the dendrite where every spine starts, in µm: ``[S]``. From
+        """The z of the point of the surface of the dendrite where every spine starts, in µm, shape ``[S]``. From
         ``attachment/afferent_surface_z``."""
         return self.attachment["afferent_surface_z"]
 
     # The values of ``morphologies`` that are one per spine.
     @cached_property
     def flatnesses(self) -> np.ndarray:
-        """The flatness of every spine, from its profiles: ``[S]``. From ``morphologies/flatnesses``."""
+        """The flatness of every spine, from its profiles, shape ``[S]``. From ``morphologies/flatnesses``."""
         return self._group.child("morphologies").read("flatnesses")
 
     @cached_property
@@ -1429,13 +1429,13 @@ class Spines(Sequence[Spine]):
     # The box of the mesh (``meshes/bounds``), in the local frame of the spine.
     @cached_property
     def aabbs(self) -> np.ndarray:
-        """The axis-aligned bounding box of every mesh: ``[S, 6]``, ``xmin, ymin, zmin, xmax, ymax, zmax``, in µm.
+        """The axis-aligned bounding box of every mesh, shape ``[S, 6]``, ``xmin, ymin, zmin, xmax, ymax, zmax``, in µm.
         From ``meshes/bounds/aabb``."""
         return self.meshes.bounds["aabb"]
 
     @cached_property
     def obb_centers(self) -> np.ndarray:
-        """The center of the oriented bounding box of every mesh, in µm: ``[S, 3]``. From
+        """The center of the oriented bounding box of every mesh, in µm, shape ``[S, 3]``. From
         ``meshes/bounds/obb/center``."""
         return self.meshes.bounds["obb/center"]
 
@@ -1447,19 +1447,19 @@ class Spines(Sequence[Spine]):
 
     @cached_property
     def obb_extents(self) -> np.ndarray:
-        """The side lengths of the oriented bounding box of every mesh along its axes, in µm: ``[S, 3]``. From
+        """The side lengths of the oriented bounding box of every mesh along its axes, in µm, shape ``[S, 3]``. From
         ``meshes/bounds/obb/extents``."""
         return self.meshes.bounds["obb/extents"]
 
     @cached_property
     def obb_orientations(self) -> np.ndarray:
-        """The axes of the oriented bounding box of every mesh in the neuron frame: ``[S, 3, 3]``. From
+        """The axes of the oriented bounding box of every mesh in the neuron frame, shape ``[S, 3, 3]``. From
         ``meshes/bounds/obb/orientations``."""
         return self.meshes.bounds["obb/orientations"]
 
     @property
     def lengths(self) -> np.ndarray:
-        """The length of every spine: the long side of its oriented bounding box (``obb_extents[:, 0]``), in µm; NaN
+        """The length of every spine, the long side of its oriented bounding box (``obb_extents[:, 0]``), in µm; NaN
         for a spine without a box: ``[S]``."""
         return self.obb_extents[:, 0]
 
