@@ -1,7 +1,9 @@
-"""Opening the files: the ``smorph_version`` check and the groups of each file."""
+"""Opening the files: the ``smorph_version`` check, the groups of each file, and the files of one neuron checked
+together (:func:`open_files`)."""
 
 from __future__ import annotations
 
+from collections.abc import Sequence
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
@@ -193,3 +195,81 @@ def open_file(path: str | Path) -> OpenedFile:
         file.close()
         raise
     return OpenedFile(path, file, version, neuron, morphology, spines)
+
+
+def close_all(files: Sequence[OpenedFile]) -> None:
+    """Closes the files that are still open."""
+    for f in files:
+        if f.file:
+            f.file.close()
+
+
+@dataclass(frozen=True)
+class NeuronFiles:
+    """The open files of one neuron, checked together: one neuron, one ``smorph_version``, and each of
+    ``/morphology`` and ``/spines`` in one file at most.
+    """
+
+    files: tuple[OpenedFile, ...]
+    #: The name of the neuron (the root attribute ``neuron``), which names the group ``/morphology/<neuron>``.
+    name: str | None
+    #: The root attribute ``smorph_version`` of the files: ``(major, minor)``; ``()`` without a file.
+    version: tuple[int, ...]
+    #: ``/morphology`` of the file that has it, or ``None``.
+    morphology: h5py.Group | None
+    #: ``/spines`` of the file that has it, or ``None``.
+    spines: h5py.Group | None
+
+
+def combine(files: Sequence[OpenedFile]) -> NeuronFiles:
+    """The files of one neuron, checked together.
+
+    Raises:
+        FormatError: The files are of different neurons, have different smorph versions, or more than one has the
+            morphology or the spines.
+    """
+    names = {f.neuron for f in files}
+    if len(names) > 1:
+        listed = ", ".join(f"{f.path} ({f.neuron})" for f in files)
+        raise FormatError(f"The files are of different neurons: {listed}.")
+    versions = {f.version for f in files}
+    if len(versions) > 1:
+        listed = ", ".join(f"{f.path} ({f.version})" for f in files)
+        raise FormatError(f"The files have different smorph versions: {listed}.")
+    morphology = [f for f in files if f.morphology is not None]
+    spines = [f for f in files if f.spines is not None]
+    for kind, found in (("morphology", morphology), ("spines", spines)):
+        if len(found) > 1:
+            raise FormatError(f"More than one file has the {kind}: {[str(f.path) for f in found]}.")
+    return NeuronFiles(
+        files=tuple(files),
+        name=names.pop() if names else None,
+        version=versions.pop() if versions else (),
+        morphology=morphology[0].morphology if morphology else None,
+        spines=spines[0].spines if spines else None,
+    )
+
+
+def open_files(targets: Sequence[tuple[Path, str | None]]) -> NeuronFiles:
+    """Opens the files of one neuron and checks them together (:func:`combine`). A target is a path and the group
+    that the file must hold alone (``"morphology"``, ``"spines"``), or ``None`` for a file of any content. On an
+    error, the files opened so far are closed.
+
+    Raises:
+        FormatError: A file is not of the format, holds the wrong groups, or the files do not combine.
+    """
+    opened: list[OpenedFile] = []
+    try:
+        for path, expected in targets:
+            f = open_file(path)
+            opened.append(f)
+            if expected is not None:
+                other = "spines" if expected == "morphology" else "morphology"
+                if getattr(f, expected) is None:
+                    raise FormatError(f"[ {path} ] has no [ /{expected} ] group.")
+                if getattr(f, other) is not None:
+                    raise FormatError(f"[ {path} ] has a [ /{other} ] group: it is not a [ {expected} ] file.")
+        return combine(opened)
+    except BaseException:
+        close_all(opened)
+        raise

@@ -43,6 +43,7 @@ napoleon_use_rtype = False
 # classes are not part of the public API.
 nitpick_ignore = [
     ("py:class", "smorph._group.Group"),
+    ("py:class", "smorph._io.NeuronFiles"),
     ("py:class", "smorph._io.OpenedFile"),
 ]
 
