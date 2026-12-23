@@ -132,6 +132,27 @@ def test_morphology_without_soma(tmp_path):
         assert n.soma is None and n.arbors is not None
 
 
+def test_a_morphology_in_the_layout_without_arbors_and_soma_groups_is_a_format_error(files, tmp_path):
+    """The points and the structure were once in ``/morphology/<neuron>``: the file says where they are now."""
+    old = tmp_path / "old.morph"
+    shutil.copy(files["morph"], old)
+    with h5py.File(old, "r+") as f:
+        f["morphology/cell/points"] = f["morphology/cell/arbors/points"][:]
+    with pytest.raises(FormatError, match=r"/morphology/cell/points \]: the arbors are in .*/arbors"):
+        smorph.load(old)
+
+
+def test_a_soma_without_a_mesh(tmp_path):
+    """The soma is its points; the mesh (``/morphology/detail/soma``) is optional."""
+    with smorph.load(write_morph_file(tmp_path / "x.morph", mesh=False)) as n:
+        assert n.soma is not None and n.has_soma and not n.soma.has_mesh
+        assert n.soma.points.shape == (4, 4) and repr(n.soma) == "Soma(points=4)"
+        for name in ("vertices", "triangles"):
+            with pytest.raises(FormatError, match="no soma mesh"):
+                getattr(n.soma, name)
+        assert smorph.validate(n) == []
+
+
 def test_arguments():
     with pytest.raises(TypeError):
         smorph.load()
@@ -157,7 +178,9 @@ def test_load_prefix(files, tmp_path: Path):
     [
         ("spines", "meshes/vertices", "/spines"),
         ("spines", "skeleton_reference_frames", "/spines"),
-        ("morph", "morphology/cell/structure", "/morphology/cell"),
+        ("morph", "morphology/cell/arbors/structure", "/morphology/cell/arbors"),
+        ("morph", "morphology/cell/arbors/points", "/morphology/cell/arbors"),
+        ("morph", "morphology/cell/soma/points", "/morphology/cell/soma"),
         ("morph", "morphology/detail/arbors/diameters", "/morphology/detail/arbors"),
         ("morph", "morphology/detail/soma/mesh/triangles", "/morphology/detail/soma"),
     ],

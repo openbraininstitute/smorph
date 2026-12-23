@@ -1,4 +1,4 @@
-"""The sections of the arbors, as a sequence numbered as MorphIO numbers the sections (without the soma)."""
+"""The sections of the arbors, as a sequence numbered as MorphIO numbers the sections."""
 
 from __future__ import annotations
 
@@ -20,9 +20,9 @@ __all__ = ["Sections"]
 class Sections:
     """The sections of the arbors, numbered as MorphIO numbers them: ``sections[i]`` is ``morphology.section(i)``.
 
-    The soma is not a section: the numbers are 0 to ``M - 2``, section ``i`` being row ``i + 1`` of ``structure``,
-    and ``len(sections)`` is ``M - 1``. A negative index counts from the last section (``sections[-1]`` is
-    section ``M - 2``), and a slice selects sections (``sections[0:2]`` is the first two).
+    The numbers are 0 to ``M - 1``, section ``i`` being row ``i`` of ``structure``, and ``len(sections)`` is ``M``.
+    A negative index counts from the last section (``sections[-1]`` is section ``M - 1``), and a slice selects
+    sections (``sections[0:2]`` is the first two).
     """
 
     def __init__(self, arbors: Arbors):
@@ -32,7 +32,7 @@ class Sections:
         return f"Sections({len(self)} sections, numbered 0 to {len(self) - 1})"
 
     def __len__(self) -> int:
-        return self._arbors.number_section_rows - 1
+        return self._arbors.number_sections
 
     @overload
     def __getitem__(self, index: int) -> Section: ...
@@ -75,7 +75,7 @@ class Sections:
 
     @property
     def indices(self) -> np.ndarray:
-        """The numbers of the sections, ``0`` to ``M - 2``."""
+        """The numbers of the sections, ``0`` to ``M - 1``."""
         return np.arange(len(self))
 
     def of_type(self, section_type: TypeArgument) -> list[Section]:
@@ -87,4 +87,4 @@ class Sections:
         """
         codes = SectionType.codes(section_type)
         rows = np.flatnonzero(np.isin(self._arbors.section_types, codes))
-        return [self[int(row) - 1] for row in rows if row != 0]
+        return [self[int(row)] for row in rows]

@@ -149,7 +149,7 @@ CASES = {
     "an attachment to a section that is not in the morphology": (
         "smorph",
         lambda f: f["spines/attachment/afferent_section_id"].__setitem__(0, 9),
-        "is not a row of structure of the morphology",
+        "is not the number of a section of the morphology plus one",
     ),
     "an attachment to a segment that is not in the section": (
         "smorph",
@@ -173,27 +173,42 @@ CASES = {
     ),
     "parent after its child": (
         "morph",
-        lambda f: f["morphology/cell/structure"].__setitem__((1, 2), 2),
-        "parent that is not an earlier section",
+        lambda f: f["morphology/cell/arbors/structure"].__setitem__((1, 2), 2),
+        "parent that is not -1 or an earlier section",
     ),
-    "a soma contour point with a diameter": (
+    "a root with the parent 0, as the soma row of a morphology file": (
         "morph",
-        lambda f: f["morphology/cell/points"].__setitem__((0, 3), 1.0),
-        "A point of the soma contour has a diameter",
+        lambda f: f["morphology/cell/arbors/structure"].__setitem__((0, 2), 0),
+        "parent that is not -1 or an earlier section",
+    ),
+    "a first section that does not start at the first sample": (
+        "morph",
+        lambda f: f["morphology/cell/arbors/structure"].__setitem__((0, 0), 1),
+        "The first section starts at the sample 1, not 0",
+    ),
+    "a soma of two points": (
+        "morph",
+        lambda f: _replace(f, "morphology/cell/soma/points", np.zeros((2, 4), dtype=np.float32)),
+        "The soma has 2 points: MorphIO takes one point, or three or more",
+    ),
+    "a soma point that is NaN": (
+        "morph",
+        lambda f: f["morphology/cell/soma/points"].__setitem__((0, 0), np.nan),
+        "The points of the soma have a NaN or an infinite value",
     ),
     "a section without the type of its arbor": (
         "morph",
-        lambda f: f["morphology/cell/structure"].__setitem__((2, 1), 4),
+        lambda f: f["morphology/cell/arbors/structure"].__setitem__((1, 1), 4),
         "1 sections do not have the type of their arbor",
     ),
     "a section with the soma type": (
         "morph",
-        lambda f: f["morphology/cell/structure"].__setitem__((3, 1), 1),
-        "has the soma type",
+        lambda f: f["morphology/cell/arbors/structure"].__setitem__((2, 1), 1),
+        "A section type is not 0, 2, 3 or 4",
     ),
     "a diameter that is not the node diameter": (
         "morph",
-        lambda f: f["morphology/cell/points"].__setitem__((2, 3), 0.9),
+        lambda f: f["morphology/cell/arbors/points"].__setitem__((0, 3), 0.9),
         "diameter in points that is not its node diameter",
     ),
     "a mean diameter above the maximum": (
@@ -259,8 +274,8 @@ def test_a_failure_in_the_rows_of_the_arbors_does_not_hide_the_others(files):
         files["morph"],
         lambda f: (
             _replace(f, "morphology/detail/arbors/perimeter", f["morphology/detail/arbors/perimeter"][:-1]),  # rows
-            f["morphology/cell/structure"].__setitem__((1, 2), 2),  # sections
-            f["morphology/cell/points"].__setitem__((0, 3), 1.0),  # soma contour
+            f["morphology/cell/arbors/structure"].__setitem__((1, 2), 2),  # sections
+            f["morphology/cell/soma/points"].__setitem__((0, 0), np.nan),  # soma points
             f["morphology/detail/arbors/profiles"].__setitem__((4, 0, 0), np.nan),  # profiles
             f["morphology/detail/arbors/diameters"].__setitem__((1, 2), 50.0),  # diameters
         ),
@@ -268,7 +283,7 @@ def test_a_failure_in_the_rows_of_the_arbors_does_not_hide_the_others(files):
     assert _invariants(path) == {
         "arbors.rows",
         "arbors.sections",
-        "arbors.soma-contour",
+        "soma.points",
         "arbors.profiles",
         "arbors.diameters",
     }
@@ -328,12 +343,12 @@ def test_bad_mesh_offsets_do_not_hide_the_trees(files):
 
 
 def _to_the_axon(f: h5py.File) -> None:
-    f["spines/attachment/afferent_section_id"][0] = 3  # row 3: the axon, of 2 samples, so one segment
+    f["spines/attachment/afferent_section_id"][0] = 3  # the section 2, the axon, of 2 samples, so one segment
     f["spines/attachment/afferent_segment_id"][0] = 0
 
 
 def _to_the_soma(f: h5py.File) -> None:
-    f["spines/attachment/afferent_section_id"][0] = 0  # row 0: the soma, which has no segment to check
+    f["spines/attachment/afferent_section_id"][0] = 0  # the soma, which has no segment to check
 
 
 @pytest.mark.parametrize("change", [_to_the_axon, _to_the_soma], ids=["the axon", "the soma"])
@@ -376,8 +391,24 @@ def test_every_invariant_that_is_checked_is_defined():
 
 
 def test_every_issue_carries_the_definition_of_its_invariant(files):
-    path = _corrupt(files["morph"], lambda f: f["morphology/cell/structure"].__setitem__((1, 2), 2))
+    path = _corrupt(files["morph"], lambda f: f["morphology/cell/arbors/structure"].__setitem__((1, 2), 2))
     with smorph.load(path) as n:
         issues = smorph.validate(n)
     assert issues and all(issue.description for issue in issues)
     assert {issue.invariant for issue in issues} == {"arbors.sections"}
+
+
+@pytest.mark.parametrize(
+    ("parents", "depth_first"),
+    [
+        ([-1], True),
+        ([-1, 0, -1, 2], True),
+        ([-1, 0, 0, 2, 1], False),  # the section 4 follows the subtree of the section 2, but its parent is the 1
+        ([-1, -1, 0], False),  # the section 2 is a child of the root 0, after the root 1
+        ([-1, 0, 1, 0, 3], True),
+    ],
+)
+def test_depth_first(parents, depth_first):
+    from smorph._validation import _is_depth_first
+
+    assert _is_depth_first(np.array(parents)) is depth_first

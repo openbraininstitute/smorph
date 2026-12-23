@@ -6,8 +6,8 @@ type of its root section, so the arbor types are the section types without the s
 (:data:`ARBOR_TYPES`). The codes are those of MorphIO, and ``UNDEFINED`` (0) is MorphIO's code for a branch of no
 known type: a valid type of a section and of an arbor.
 
-The soma code (``SectionType.SOMA``) only describes row 0 of ``structure``, the soma (its samples are the soma
-contour). The soma is not a section of the arbors, so a function that takes a type rejects it.
+The soma code (``SectionType.SOMA``, 1) is the code of MorphIO for the soma. The soma is not a section of the arbors
+(``structure`` has no row for it), so a function that takes a type rejects it.
 """
 
 from __future__ import annotations
@@ -24,12 +24,12 @@ class SectionType(IntEnum):
     """The type of a section, or of an arbor (the type of its root section).
 
     The values are the codes of ``structure[:, 1]`` of the format, those of MorphIO. ``UNDEFINED`` is a branch of
-    no known type. ``SOMA`` is the code of row 0, the soma; it is never the type of a section or of an arbor.
+    no known type. ``SOMA`` is the code of MorphIO for the soma; it is never the type of a section or of an arbor.
     """
 
     #: A branch of no known type (code 0).
     UNDEFINED = 0
-    #: The soma (code 1), row 0 of ``structure``; never a section.
+    #: The soma (code 1); never a section.
     SOMA = 1
     #: An axon (code 2).
     AXON = 2

@@ -6,7 +6,7 @@ A minimal Python library to read skeletonized neuron morphologies with dendritic
 (both in one file). It reads `smorph_version` 1.x of the format.
 
 **smorph reads the files, and nothing else.** It gives access to what they store, as they store it, and
-needs NumPy and h5py to read the files. MorphIO is optional (`pip install "smorph[morphio]"`): it gives the arbors and the spines as a MorphIO morphology (`neuron.to_morphio()`), which raises an `ImportError` that names the extra when MorphIO is missing. Analyses, plots and 3D views belong to packages that open the files with smorph
+needs NumPy and h5py to read the files. MorphIO is optional (`pip install "smorph[morphio]"`): it builds the neuron (soma and arbors) and the spines as a MorphIO morphology (`neuron.to_morphio()`), which raises an `ImportError` that names the extra when MorphIO is missing. Analyses, plots and 3D views belong to packages that open the files with smorph
 and extend its classes.
 
 ```bash
@@ -21,10 +21,10 @@ import smorph
 with smorph.load("neuron.smorph") as neuron:  # or load(morph="n.morph", spines="n.spines"),
     # or load_directory("864691134886335738/"): the files named after the directory, whichever exist
     soma = neuron.soma
-    soma.vertices, soma.triangles
+    soma.points, soma.vertices, soma.triangles  # the points MorphIO takes as the soma, and the mesh
     arbors = neuron.arbors
-    arbors.points, arbors.diameters, arbors.profiles, arbors.ellipses  # details: no rows for the soma
-    section = arbors.sections[0]  # numbered as MorphIO numbers them, without the soma: sections[i] is section(i)
+    arbors.points, arbors.diameters, arbors.profiles, arbors.ellipses  # row i of each is the sample i
+    section = arbors.sections[0]  # numbered as MorphIO numbers them: sections[i] is section(i)
     section.type_name, section.children, section.diameters
     arbors.sections.of_type(smorph.SectionType.BASAL_DENDRITE)
     spine = neuron.spines[12]

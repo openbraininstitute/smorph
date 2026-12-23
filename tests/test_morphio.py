@@ -1,4 +1,4 @@
-"""The arbors as a MorphIO morphology: MorphIO reads the group ``/morphology/<neuron>`` of the file."""
+"""The neuron as a MorphIO morphology, built from its datasets: MorphIO does not read the file."""
 
 from __future__ import annotations
 
@@ -9,34 +9,14 @@ import numpy as np
 import pytest
 
 import smorph
+from _writer import SOMA, write_morph_file
 
 
-def test_the_morphology_is_what_morphio_reads_from_the_file(neuron, files):
-    read = morphio.Collection(str(files["morph"])).load("morphology/cell")  # named after the neuron
-    built = neuron.to_morphio()
-    assert isinstance(built, morphio.Morphology)
-    assert built.soma_type == read.soma_type
-    np.testing.assert_array_equal(built.soma.points, read.soma.points)
-    assert len(built.sections) == len(read.sections)
-    for a, b in zip(built.sections, read.sections, strict=True):
-        assert (a.id, a.type, a.is_root) == (b.id, b.type, b.is_root)
-        np.testing.assert_array_equal(a.points, b.points)
-        np.testing.assert_array_equal(a.diameters, b.diameters)
-
-
-def test_what_morphio_reads_is_contiguous_and_uncompressed(files):
-    """The format: MorphIO's own HDF5 cannot decode gzip, so ``points`` and ``structure`` have no filter."""
-    with h5py.File(files["morph"]) as f:
-        for name in ("points", "structure"):
-            dataset = f[f"morphology/cell/{name}"]
-            assert dataset.chunks is None and dataset.compression is None, name
-            assert dataset.id.get_create_plist().get_nfilters() == 0, name
-
-
-def test_how_the_rows_map_to_morphio(neuron):
-    """Section ``i`` of smorph is section ``i`` of MorphIO: both number the sections without the soma. The fourth
-    column of ``points`` is the diameter, and the soma is the soma contour."""
+def test_how_the_datasets_map_to_morphio(neuron):
+    """Section ``i`` of smorph is section ``i`` of MorphIO. The fourth column of ``points`` is the diameter, and the
+    soma is the points of the soma."""
     morphology = neuron.to_morphio()
+    assert isinstance(morphology, morphio.Morphology)
     assert len(morphology.sections) == len(neuron.sections)
     for section in neuron.sections:
         built = morphology.section(section.index)
@@ -46,9 +26,10 @@ def test_how_the_rows_map_to_morphio(neuron):
         assert built.is_root == section.is_root
         assert built.is_root or built.parent.id == section.parent
         assert [c.id for c in built.children] == [c.index for c in section.children]
-    np.testing.assert_allclose(morphology.soma.points, neuron.arbors.soma_contour, rtol=1e-6)
-    # Two roots: two points, fewer than the three of a contour.
-    assert morphology.soma_type == morphio.SomaType.SOMA_UNDEFINED
+    assert [r.id for r in morphology.root_sections] == [0, 2]
+    # Four points: a contour.
+    assert morphology.soma_type == morphio.SomaType.SOMA_SIMPLE_CONTOUR
+    np.testing.assert_array_equal(morphology.soma.points, SOMA[:, :3])
 
 
 def test_mutable(neuron):
@@ -58,42 +39,125 @@ def test_mutable(neuron):
     assert isinstance(neuron.arbors.to_morphio(), morphio.Morphology)
 
 
+def test_the_arbors_alone_have_no_soma(neuron):
+    morphology = neuron.arbors.to_morphio()
+    assert morphology.soma_type == morphio.SomaType.SOMA_UNDEFINED and len(morphology.soma.points) == 0
+    assert len(morphology.sections) == 3
+
+
 def test_a_neuron_without_arbors_has_no_morphology(files):
     with smorph.load(files["spines"]) as n:
         assert n.to_morphio() is None
 
 
-def test_morphio_opens_the_file_by_its_path_so_the_neuron_may_be_closed(files):
+def test_a_soma_of_one_point_is_a_single_point_soma(tmp_path):
+    path = write_morph_file(tmp_path / "one.morph", soma_points=np.array([[1, 2, 3, 8]], dtype=np.float32))
+    with smorph.load(path) as n:
+        morphology = n.to_morphio()
+        assert morphology.soma_type == morphio.SomaType.SOMA_SINGLE_POINT
+        np.testing.assert_array_equal(morphology.soma.points, [[1, 2, 3]])
+        np.testing.assert_array_equal(morphology.soma.diameters, [8])
+
+
+@pytest.mark.parametrize("count", [0, 2])
+def test_a_soma_of_two_points_is_rejected(tmp_path, count):
+    """MorphIO takes one point, or three or more."""
+    path = write_morph_file(tmp_path / "two.morph", soma_points=np.zeros((count, 4), dtype=np.float32))
+    with smorph.load(path) as n, pytest.raises(smorph.FormatError, match="one point, or three or more"):
+        n.to_morphio()
+
+
+def test_a_neuron_without_a_soma_has_a_morphology_without_a_soma(tmp_path):
+    with smorph.load(write_morph_file(tmp_path / "x.morph", soma=False)) as n:
+        morphology = n.to_morphio()
+        assert morphology.soma_type == morphio.SomaType.SOMA_UNDEFINED and len(morphology.sections) == 3
+
+
+def test_compressed_datasets_are_read_and_converted(tmp_path):
+    """MorphIO does not read the file, so no dataset has to be uncompressed."""
+    plain = write_morph_file(tmp_path / "plain.morph")
+    packed = write_morph_file(tmp_path / "packed.morph", compress=True)
+    with h5py.File(packed) as f:
+        assert f["morphology/cell/arbors/points"].compression == "gzip"
+        assert f["morphology/cell/arbors/structure"].compression == "gzip"
+    with smorph.load(plain) as a, smorph.load(packed) as b:
+        assert smorph.validate(b) == []
+        for x, y in zip(a.to_morphio().sections, b.to_morphio().sections, strict=True):
+            np.testing.assert_array_equal(x.points, y.points)
+            np.testing.assert_array_equal(x.diameters, y.diameters)
+
+
+def test_the_neuron_is_converted_while_the_files_are_open_or_after_load_all(files):
+    """The morphology is built from the datasets: a closed neuron has them only if they were read."""
     n = smorph.load(files["smorph"])
-    assert n.arbors is not None  # the component is made while the file is open
     n.close()
-    assert len(n.to_morphio().sections) == 3
+    with pytest.raises(ValueError, match="closed"):
+        n.to_morphio()
     n = smorph.load(files["smorph"]).load_all()
     assert n.closed and len(n.to_morphio().sections) == 3
+    n = smorph.load(files["smorph"])
+    n.to_morphio()
+    n.close()
+    assert len(n.to_morphio().sections) == 3
 
 
-def test_a_compressed_points_is_reported_with_what_the_format_requires(files):
-    """A file written before: MorphIO cannot decode gzip, and smorph says why."""
-    with h5py.File(files["morph"], "r+") as f:
-        points = f["morphology/cell/points"][:]
-        del f["morphology/cell/points"]
-        f.create_dataset("morphology/cell/points", data=points, compression="gzip", chunks=True)
-    with smorph.load(files["morph"]) as n:
-        assert n.arbors.points.shape == points.shape  # smorph itself reads it
-        with pytest.raises(smorph.FormatError, match="contiguous and uncompressed"):
-            n.to_morphio()
+def test_the_numbers_of_the_immutable_morphology_are_those_of_the_sections(files):
+    """MorphIO numbers an immutable morphology depth-first, and the format stores the sections depth-first."""
+    with smorph.load(files["smorph"]) as n:
+        for built, section in zip(n.to_morphio().sections, n.sections, strict=True):
+            assert built.id == section.index
+            np.testing.assert_allclose(built.points, section.xyz)
 
 
-def test_a_soma_with_a_single_root_is_rejected_by_morphio(files, tmp_path):
-    """MorphIO rejects a soma contour of one point, in any ``.h5`` morphology: its own error is raised."""
-    target = tmp_path / "single.morph"
-    with h5py.File(files["morph"]) as source, h5py.File(target, "w") as f:
-        f.attrs.update(source.attrs)
-        f.create_group("morphology")
-        source.copy("morphology/detail", f["morphology"])
-        points = source["morphology/cell/points"][:]
-        f.create_group("morphology/cell")
-        f["morphology/cell/points"] = np.vstack([points[:1], points[2:9]])  # one contour point, sections 1 and 2
-        f["morphology/cell/structure"] = np.array([[0, 1, -1], [1, 3, 0], [5, 3, 1]], dtype=np.int64)
-    with smorph.load(target) as n, pytest.raises(morphio.MorphioError, match="single point"):
-        n.to_morphio()
+def test_write_morphio_morphology_writes_every_format_morphio_reads(neuron, tmp_path):
+    """HDF5 and ASC keep the sections; SWC is written without the unifurcation of the section 0 (MorphIO writes
+    none), so it has one section fewer."""
+    paths = neuron.write_morphio_morphology(tmp_path / "cell")
+    assert paths == [tmp_path / "cell.h5", tmp_path / "cell.swc", tmp_path / "cell.asc"]
+    counts = {}
+    for path in paths:
+        assert path.exists()
+        read = morphio.Morphology(str(path))
+        counts[path.suffix] = len(read.sections)
+        assert len(read.root_sections) == 2
+    assert counts == {".h5": 3, ".swc": 2, ".asc": 3}
+    read = morphio.Morphology(str(paths[0]))
+    for built, section in zip(read.sections, neuron.sections, strict=True):
+        np.testing.assert_allclose(built.points, section.xyz, rtol=1e-6)
+        np.testing.assert_allclose(built.diameters, section.effective_radii * 2, rtol=1e-6)
+        assert int(built.type) == int(section.type)
+    assert read.soma_type == morphio.SomaType.SOMA_SIMPLE_CONTOUR
+    np.testing.assert_array_equal(read.soma.points, SOMA[:, :3])
+
+
+def test_write_morphio_morphology_formats(neuron, tmp_path):
+    assert neuron.write_morphio_morphology(tmp_path / "a", formats=["h5"]) == [tmp_path / "a.h5"]
+    assert neuron.write_morphio_morphology(tmp_path / "b", formats=[".ASC"]) == [tmp_path / "b.asc"]
+    with pytest.raises(ValueError, match="h5, swc, asc"):
+        neuron.write_morphio_morphology(tmp_path / "c", formats=["txt"])
+    assert not list(tmp_path.glob("c.*"))
+
+
+def test_a_single_point_soma_is_written_as_swc_only(tmp_path):
+    path = write_morph_file(tmp_path / "one.morph", soma_points=np.array([[1, 2, 3, 8]], dtype=np.float32))
+    with smorph.load(path) as n:
+        assert n.write_morphio_morphology(tmp_path / "one") == [tmp_path / "one.swc"]
+        assert morphio.Morphology(str(tmp_path / "one.swc")).soma_type == morphio.SomaType.SOMA_SINGLE_POINT
+        with pytest.raises(smorph.FormatError, match="only as SWC"):
+            n.write_morphio_morphology(tmp_path / "two", formats=["h5"])
+
+
+def test_a_neuron_without_a_soma_is_written(tmp_path):
+    with smorph.load(write_morph_file(tmp_path / "x.morph", soma=False)) as n:
+        paths = n.write_morphio_morphology(tmp_path / "x")
+        assert len(paths) == 3 and all(p.exists() for p in paths)
+
+
+def test_a_neuron_without_arbors_writes_nothing(files, tmp_path):
+    with smorph.load(files["spines"]) as n, pytest.raises(ValueError, match="no arbors"):
+        n.write_morphio_morphology(tmp_path / "x")
+
+
+def test_the_arbors_alone_are_written_without_a_soma(neuron, tmp_path):
+    paths = neuron.arbors.write_morphio_morphology(tmp_path / "arbors", formats=["h5"])
+    assert morphio.Morphology(str(paths[0])).soma_type == morphio.SomaType.SOMA_UNDEFINED
