@@ -704,11 +704,6 @@ class SpineMorphology:
         """``[n, 3]``: the major axis of the ellipse of every point (``ellipses[:, 2:5]``)."""
         return self.ellipses[:, 2:5]
 
-    @property
-    def minor_axes(self) -> np.ndarray:
-        """``tangent x major_axis``."""
-        return np.cross(self.tangents, self.major_axes)
-
     def points_of(self, region: int) -> np.ndarray:
         """The rows of the points of a region (:data:`BASE`, :data:`NECK` or :data:`HEAD`)."""
         return np.flatnonzero(self.regions == region)
@@ -817,15 +812,6 @@ class SpineMorphologies(_Tree):
 
 
 # Spines -------------------------------------------------------------------------------------------------
-
-
-def _distance_to_nearest(points: np.ndarray, others: np.ndarray) -> np.ndarray:
-    """The distance of every one of ``points`` ``[N, 3]`` to the nearest of ``others`` ``[M, 3]``."""
-    nearest = np.empty(len(points))
-    for start in range(0, len(points), 2048):
-        block = points[start : start + 2048]
-        nearest[start : start + len(block)] = np.sqrt(((block[:, None, :] - others[None]) ** 2).sum(-1)).min(axis=1)
-    return nearest
 
 
 class Spine:
@@ -1058,72 +1044,6 @@ class Spine:
     def morphology(self) -> SpineMorphology | None:
         """The morphology made from the profiles (``/spines/morphologies``), ``None`` when it has none."""
         return self._spines.morphologies.get(self.index, self.to_neuron_frame)
-
-    # The heads and the necks ------------------------------------------------------------------------
-    # A spine has one head (a mushroom), several (a branched spine, a head on each branch) or none (a filopodium).
-    # The same holds for the necks. A part is a region of the mesh and a section of the profile morphology of the same
-    # region, in the order of the sections. When the mesh has a region for every part, those are the parts; when it
-    # has a single region for all of them, as the files have today, its triangles are shared out among the parts:
-    # every triangle goes to the part whose points of the morphology are nearest to it.
-    def _mesh_regions_of(self, region: int) -> list[MeshRegion]:
-        """The regions of the mesh of a type (``HEAD``, ``NECK``) that have triangles; none without a mesh."""
-        mesh = self.mesh if self.has_mesh else None
-        return [] if mesh is None else [r for r in mesh.regions_of(region) if r.number_triangles]
-
-    def _profile_sections_of(self, region: int) -> list[ProfileSection]:
-        """The sections of the profile morphology of a region, in the order of the sections; none without profiles."""
-        morphology = self.morphology if self.has_profiles else None
-        return [] if morphology is None else [s for s in morphology.sections if s.type == region]
-
-    def _number_of_parts(self, region: int) -> int:
-        in_mesh = self._mesh_regions_of(region)
-        if len(in_mesh) > 1:
-            return len(in_mesh)
-        return max(len(self._profile_sections_of(region)), len(in_mesh))
-
-    def _faces_of_parts(self, region: int) -> list[np.ndarray]:
-        name = REGION_NAMES[region]
-        mesh = self.mesh
-        if mesh is None:
-            raise ValueError(f"Spine {self.index} ({self.type}) has no mesh.")
-        in_mesh = self._mesh_regions_of(region)
-        if not in_mesh:
-            raise ValueError(f"Spine {self.index} ({self.type}) has no {name} in its mesh.")
-        if len(in_mesh) > 1:
-            return [np.asarray(r.triangles) for r in in_mesh]
-        triangles = np.asarray(in_mesh[0].triangles)
-        sections = self._profile_sections_of(region)
-        if len(sections) <= 1:
-            return [triangles]
-        centers = np.asarray(mesh.vertices, dtype=np.float64)[triangles].mean(axis=1)
-        nearest = np.stack([_distance_to_nearest(centers, np.asarray(s.xyz, dtype=np.float64)) for s in sections])
-        owner = nearest.argmin(axis=0)
-        return [triangles[owner == k] for k in range(len(sections))]
-
-    @property
-    def number_of_heads(self) -> int:
-        """The number of heads of the spine, given by the head regions of its mesh when it has more than one, else
-        the head sections of its profile morphology, else the head region of its mesh (1) or none (0). 0 for a spine
-        without a mesh and without profiles."""
-        return self._number_of_parts(HEAD)
-
-    @property
-    def number_of_necks(self) -> int:
-        """The number of necks of the spine, given by the neck regions of its mesh when it has more than one, else
-        the neck sections of its profile morphology, else the neck region of its mesh (1) or none (0). A stubby spine
-        has none."""
-        return self._number_of_parts(NECK)
-
-    def head_faces(self) -> list[np.ndarray]:
-        """The faces of every head, head 1 first: ``[n, 3]`` triangles with the vertex indices of
-        ``spine.mesh.vertices``. Every triangle of the head regions of the mesh is in one head. Raises ``ValueError``
-        when the spine has no mesh or no head."""
-        return self._faces_of_parts(HEAD)
-
-    def neck_faces(self) -> list[np.ndarray]:
-        """The faces of every neck, neck 1 first: ``[n, 3]`` triangles with the vertex indices of
-        ``spine.mesh.vertices``. Raises ``ValueError`` when the spine has no mesh or no neck."""
-        return self._faces_of_parts(NECK)
 
 
 class Spines(Sequence[Spine]):
