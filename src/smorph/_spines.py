@@ -25,33 +25,20 @@ import numpy as np
 
 from ._group import Group, freeze
 from ._morphio import require_morphio
+from .types import (
+    BASE,
+    HEAD,
+    INVALIDITY_NAMES,
+    NECK,
+    REGION_NAMES,
+    SPINE_TYPE_LETTERS,
+    SPINE_TYPES,
+    UNDEFINED,
+    _name_of,
+)
 
 if TYPE_CHECKING:
     import morphio.mut
-
-#: The spine types, by their code, and their letters in ``/spines/properties/type``.
-SPINE_TYPES = ("undefined", "mushroom", "thin", "branched", "stubby", "filopodium", "slender", "complex")
-SPINE_TYPE_LETTERS = ("u", "m", "t", "b", "s", "f", "l", "x")
-
-#: The reasons of invalidity, by their code in ``/spines/properties/invalidity``.
-INVALIDITY_NAMES = (
-    "valid",
-    "no_mesh",
-    "degenerate_mesh",
-    "base_cut_failed",
-    "overlaps_neighbour",
-    "no_profile",
-    "invalid_skeleton",
-    "invalid_placement",
-    "other",
-)
-
-#: The anatomical regions of a spine, shared by the sections and the points of ``/spines/morphologies`` and by the
-#: regions of ``/spines/meshes``.
-UNDEFINED, BASE, NECK, HEAD = 0, 1, 2, 3
-
-#: The names of the regions, by their code.
-REGION_NAMES = ("undefined", "base", "neck", "head")
 
 #: The name of the type of a MorphIO section for each region (``morphio.SectionType``): MorphIO has the types of the
 #: parts of a spine. A section of a skeleton reference frame has no region: it is ``undefined``.
@@ -135,8 +122,7 @@ class MeshRegion:
     @property
     def type_name(self) -> str:
         """The name of the type (``undefined``, ``base``, ``neck`` or ``head``)."""
-        names = self._mesh.region_names
-        return names[self.type] if 0 <= self.type < len(names) else f"type_{self.type}"
+        return _name_of(self._mesh.region_names, self.type)
 
     @property
     def parent_region(self) -> MeshRegion | None:
@@ -606,7 +592,7 @@ class ProfileSection:
     @property
     def type_name(self) -> str:
         """The name of the region (``undefined``, ``base``, ``neck`` or ``head``)."""
-        return REGION_NAMES[self.type] if 0 <= self.type < len(REGION_NAMES) else f"type_{self.type}"
+        return _name_of(REGION_NAMES, self.type)
 
     @property
     def is_terminal(self) -> bool:

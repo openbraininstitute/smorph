@@ -16,7 +16,20 @@ import numpy as np
 from ._arbors import Arbors
 from ._neuron import Neuron
 from ._soma import Soma
-from ._spines import _POINT_DATASETS, INVALIDITY_NAMES, SPINE_TYPE_LETTERS, Spines, rotation_matrix
+from ._spines import _POINT_DATASETS, Spines, rotation_matrix
+from .types import INVALIDITY_NAMES, SPINE_TYPE_LETTERS, ProfileStatus, Region, SectionType
+
+#: The codes of the section types, of the profile status and of the regions of the spines.
+_SECTION_CODES = [int(t) for t in SectionType]
+_STATUS_CODES = [int(s) for s in ProfileStatus]
+_REGION_CODES = [int(r) for r in Region]
+
+
+def _listed(codes: list[int] | tuple[str, ...]) -> str:
+    """``0, 1, 2 or 3``."""
+    items = [str(c) for c in codes]
+    return f"{', '.join(items[:-1])} or {items[-1]}"
+
 
 # The float32 datasets are compared with these tolerances.
 RTOL, ATOL = 1e-3, 1e-4
@@ -229,7 +242,7 @@ def validate_arbors(arbors: Arbors) -> list[Issue]:
     )
     report.expect(bool((np.diff(offsets) >= 0).all()), "The section offsets decrease.")
     report.expect(bool(((offsets >= 0) & (offsets <= n)).all()), "A section offset is outside the samples.")
-    report.expect(bool(np.isin(types, [0, 1, 2, 3, 4]).all()), "A section type is not 0, 1, 2, 3 or 4.")
+    report.expect(bool(np.isin(types, _SECTION_CODES).all()), f"A section type is not {_listed(_SECTION_CODES)}.")
     rest = np.arange(1, m)
     report.expect(
         bool(((parents[1:] >= 0) & (parents[1:] < rest)).all()),
@@ -257,10 +270,10 @@ def validate_arbors(arbors: Arbors) -> list[Issue]:
 
     # Profiles: they need ``profile_status`` and the datasets that it describes.
     status = arbors.profile_status
-    none = status == 0
+    none = status == ProfileStatus.NO_PROFILE
     report.at("arbors.profiles")
     if usable["profile_status"]:
-        report.expect(bool(np.isin(status, [0, 1, 2]).all()), "A profile_status is not 0, 1 or 2.")
+        report.expect(bool(np.isin(status, _STATUS_CODES).all()), f"A profile_status is not {_listed(_STATUS_CODES)}.")
         for name in ("profiles", "ellipses"):
             if usable[name]:
                 values = getattr(arbors, name)
@@ -354,7 +367,7 @@ def _spine_rows(report: _Report, spines: Spines) -> set[str]:
         report.expect(len(table[name]) == s, f"properties/{name} has {len(table[name])} rows, not {s}.")
     report.expect(
         bool(np.isin(table["type_letter"], SPINE_TYPE_LETTERS).all()),
-        "A properties/type is not one of the letters u, m, t, b, s, f, l, x.",
+        f"A properties/type is not one of the letters {', '.join(SPINE_TYPE_LETTERS)}.",
     )
     report.expect(
         bool((table["invalidity_code"] < len(INVALIDITY_NAMES)).all()),
@@ -471,7 +484,8 @@ def _spine_meshes(report: _Report, spines: Spines, trees: set[str]) -> None:
         report.expect(bool((regions[empty] == 1).all()), "A spine without a triangle has not one region.")
         roots = meshes.roots[empty]
         report.expect(
-            bool((meshes.structure[roots, 1] == 0).all()), "The region of a spine without a triangle is not of type 0."
+            bool((meshes.structure[roots, 1] == Region.UNDEFINED).all()),
+            "The region of a spine without a triangle is not of type 0.",
         )
 
 
@@ -481,8 +495,14 @@ def _spine_regions(report: _Report, spines: Spines) -> None:
     morphologies = spines.morphologies
     structure, regions, points = morphologies.structure, morphologies.regions, morphologies.points
     types = structure[:, 1]
-    report.expect(bool(np.isin(types, [0, 1, 2, 3]).all()), "A type of a section of morphologies is not 0, 1, 2 or 3.")
-    report.expect(bool(np.isin(regions, [0, 1, 2, 3]).all()), "A region of morphologies/regions is not 0, 1, 2 or 3.")
+    report.expect(
+        bool(np.isin(types, _REGION_CODES).all()),
+        f"A type of a section of morphologies is not {_listed(_REGION_CODES)}.",
+    )
+    report.expect(
+        bool(np.isin(regions, _REGION_CODES).all()),
+        f"A region of morphologies/regions is not {_listed(_REGION_CODES)}.",
+    )
     starts = structure[:, 0].astype(np.int64)
     stops = np.append(starts[1:], len(regions))
     counts = np.maximum(stops - starts, 0)
@@ -492,7 +512,7 @@ def _spine_regions(report: _Report, spines: Spines) -> None:
             bool((regions == types[section_of_point]).all()), "The region of a point is not the type of its section."
         )
     # A section of type 0 is the only section of its spine, and has one point, of NaN.
-    placeholder = types == 0
+    placeholder = types == Region.UNDEFINED
     sections_of_spine = np.diff(morphologies.section_offsets)
     spine_of_section = np.cumsum(structure[:, 2] < 0) - 1
     report.expect(
@@ -505,8 +525,8 @@ def _spine_regions(report: _Report, spines: Spines) -> None:
             bool(_all_nan(points[starts[placeholder], :3]).all()), "The point of a section of type 0 is not NaN."
         )
     report.expect(
-        bool(np.isin(spines.meshes.structure[:, 1], [0, 1, 2, 3]).all()),
-        "A type of a region of meshes is not 0, 1, 2 or 3.",
+        bool(np.isin(spines.meshes.structure[:, 1], _REGION_CODES).all()),
+        f"A type of a region of meshes is not {_listed(_REGION_CODES)}.",
     )
 
 

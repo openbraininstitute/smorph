@@ -8,7 +8,8 @@ import pytest
 
 import smorph
 from _checks import assert_the_attachment_is_on_the_arbors
-from smorph._spines import BASE, HEAD, NECK, UNDEFINED, rotation_matrix
+from smorph._spines import rotation_matrix
+from smorph.types import BASE, HEAD, NECK, UNDEFINED
 
 
 def test_collection(neuron):

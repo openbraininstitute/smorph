@@ -8,21 +8,13 @@
 Analyses, plots and 3D views belong to packages that extend these classes (see ``Neuron``).
 """
 
-from ._arbors import ELLIPSE_COLUMNS, INTERPOLATED, MEASURED, NO_PROFILE, Arbors
+from ._arbors import ELLIPSE_COLUMNS, Arbors
 from ._io import SUPPORTED_MAJOR_VERSION, FormatError
 from ._neuron import Neuron, load, load_directory, load_prefix
 from ._section import Section
 from ._sections import Sections
 from ._soma import Soma
 from ._spines import (
-    BASE,
-    HEAD,
-    INVALIDITY_NAMES,
-    NECK,
-    REGION_NAMES,
-    SPINE_TYPE_LETTERS,
-    SPINE_TYPES,
-    UNDEFINED,
     MeshRegion,
     ProfileSection,
     SkeletonReferenceFrameSection,
@@ -38,7 +30,26 @@ from ._spines import (
 )
 from ._validation import Issue, ValidationError, validate
 from ._version import __version__
-from .types import ARBOR_TYPES, DENDRITES, SECTION_TYPES, SectionType, TypeArgument
+from .types import (
+    ARBOR_TYPES,
+    BASE,
+    DENDRITES,
+    HEAD,
+    INTERPOLATED,
+    INVALIDITY_NAMES,
+    MEASURED,
+    NECK,
+    NO_PROFILE,
+    REGION_NAMES,
+    SECTION_TYPES,
+    SPINE_TYPE_LETTERS,
+    SPINE_TYPES,
+    UNDEFINED,
+    ProfileStatus,
+    Region,
+    SectionType,
+    TypeArgument,
+)
 
 __all__ = [
     "ARBOR_TYPES",
@@ -63,6 +74,8 @@ __all__ = [
     "MeshRegion",
     "Neuron",
     "ProfileSection",
+    "ProfileStatus",
+    "Region",
     "Section",
     "SectionType",
     "Sections",
