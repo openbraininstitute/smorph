@@ -9,7 +9,7 @@ from typing import TYPE_CHECKING, overload
 import numpy as np
 
 from ._section import Section
-from ._types import SectionType, TypeArgument
+from .types import SectionType, TypeArgument
 
 if TYPE_CHECKING:
     from ._arbors import Arbors

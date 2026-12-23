@@ -36,9 +36,9 @@ from ._spines import (
     SpineSkeletonReferenceFrames,
     rotation_matrix,
 )
-from ._types import ARBOR_TYPES, DENDRITES, SECTION_TYPES, SectionType, TypeArgument
 from ._validation import Issue, ValidationError, validate
 from ._version import __version__
+from .types import ARBOR_TYPES, DENDRITES, SECTION_TYPES, SectionType, TypeArgument
 
 __all__ = [
     "ARBOR_TYPES",

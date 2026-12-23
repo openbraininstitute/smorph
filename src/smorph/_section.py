@@ -11,7 +11,7 @@ from typing import TYPE_CHECKING
 
 import numpy as np
 
-from ._types import SECTION_TYPES, SectionType
+from .types import SECTION_TYPES, SectionType
 
 if TYPE_CHECKING:
     from ._arbors import Arbors
