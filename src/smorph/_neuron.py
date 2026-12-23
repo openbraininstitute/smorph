@@ -9,7 +9,7 @@ from typing import TYPE_CHECKING
 
 from ._arbors import Arbors
 from ._group import Group
-from ._io import FormatError, OpenedFile, open_file
+from ._io import NeuronFiles, close_all, open_files
 from ._sections import Sections
 from ._soma import Soma
 from ._spines import Spines
@@ -38,36 +38,18 @@ class Neuron:
     #: The class of :attr:`spines`.
     spines_class: type[Spines] = Spines
 
-    def __init__(self, files: list[OpenedFile]):
-        self._files = files
-        names = {f.neuron for f in files}
-        if len(names) > 1:
-            listed = ", ".join(f"{f.path} ({f.neuron})" for f in files)
-            raise FormatError(f"The files are of different neurons: {listed}.")
+    def __init__(self, files: NeuronFiles):
+        self._files = files.files
         #: The name of the neuron (the prefix of the run).
-        self.name: str | None = names.pop() if names else None
-
-        versions = {f.version for f in files}
-        if len(versions) > 1:
-            listed = ", ".join(f"{f.path} ({f.version})" for f in files)
-            raise FormatError(f"The files have different smorph versions: {listed}.")
+        self.name: str | None = files.name
         #: The version of the smorph format of the files, ``(major, minor)``.
-        self.smorph_version: tuple[int, ...] = versions.pop() if versions else ()
-        morphology = [f for f in files if f.morphology is not None]
-        spines = [f for f in files if f.spines is not None]
-        for kind, found in (("morphology", morphology), ("spines", spines)):
-            if len(found) > 1:
-                raise FormatError(f"More than one file has the {kind}: {[str(f.path) for f in found]}.")
-        morphology_group = morphology[0].morphology if morphology else None
-        #: The name of the group of the morphology, ``/morphology/<neuron>``: the neuron of its file.
-        self._morphology_name: str | None = morphology[0].neuron if morphology else None
-        spines_group = spines[0].spines if spines else None
-        self._morphology_group = Group(morphology_group) if morphology_group is not None else None
-        self._spines_group = Group(spines_group) if spines_group is not None else None
+        self.smorph_version: tuple[int, ...] = files.version
+        self._morphology_group = Group(files.morphology) if files.morphology is not None else None
+        self._spines_group = Group(files.spines) if files.spines is not None else None
         # Known while the files are open, so that it holds after load_all() closes them.
         group = self._morphology_group
         self._has_soma = group is not None and "detail/soma" in group
-        name = self._morphology_name
+        name = self.name
         self._has_arbors = group is not None and bool(name) and name in group and "detail/arbors" in group
 
     def __repr__(self) -> str:
@@ -113,11 +95,9 @@ class Neuron:
     def arbors(self) -> Arbors | None:
         """``/morphology/<neuron>`` and ``/morphology/detail/arbors``, or ``None`` when the neuron was read
         without its morphology."""
-        if self._morphology_group is None or self._morphology_name is None or not self.has_arbors:
+        if self._morphology_group is None or self.name is None or not self.has_arbors:
             return None
-        return self.arbors_class(
-            self._morphology_group.child(self._morphology_name), self._morphology_group.child("detail/arbors")
-        )
+        return self.arbors_class(self._morphology_group.child(self.name), self._morphology_group.child("detail/arbors"))
 
     @property
     def sections(self) -> Sections | None:
@@ -156,9 +136,7 @@ class Neuron:
 
     def close(self) -> None:
         """Closes the files. The arrays already read stay available."""
-        for f in self._files:
-            if f.file:
-                f.file.close()
+        close_all(self._files)
 
     def __enter__(self) -> Neuron:
         return self
@@ -169,26 +147,7 @@ class Neuron:
         self.close()
 
 
-def _open_all(paths: list[tuple[Path, str | None]]) -> list[OpenedFile]:
-    opened: list[OpenedFile] = []
-    try:
-        for path, expected in paths:
-            f = open_file(path)
-            opened.append(f)
-            if expected is not None:
-                other = "spines" if expected == "morphology" else "morphology"
-                if getattr(f, expected) is None:
-                    raise FormatError(f"[ {path} ] has no [ /{expected} ] group.")
-                if getattr(f, other) is not None:
-                    raise FormatError(f"[ {path} ] has a [ /{other} ] group: it is not a [ {expected} ] file.")
-    except BaseException:
-        for f in opened:
-            f.file.close()
-        raise
-    return opened
-
-
-def _finish(files: list[OpenedFile], neuron_class: type[Neuron], validate: bool) -> Neuron:
+def _finish(files: NeuronFiles, neuron_class: type[Neuron], validate: bool) -> Neuron:
     try:
         neuron = neuron_class(files)
         if validate:
@@ -196,8 +155,7 @@ def _finish(files: list[OpenedFile], neuron_class: type[Neuron], validate: bool)
 
             check(neuron)
     except BaseException:
-        for f in files:
-            f.file.close()
+        close_all(files.files)
         raise
     return neuron
 
@@ -230,7 +188,7 @@ def load(
         targets = [(Path(p), fmt) for p, fmt in ((morph, "morphology"), (spines, "spines")) if p is not None]
     if not targets:
         raise TypeError("Give a path, or morph= and/or spines=.")
-    return _finish(_open_all(targets), neuron_class, validate)
+    return _finish(open_files(targets), neuron_class, validate)
 
 
 def load_prefix(
