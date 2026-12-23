@@ -21,7 +21,9 @@ argument takes a member, its code, its name, or a collection of them (``DENDRITE
 
 from __future__ import annotations
 
+from collections.abc import Iterable
 from functools import cached_property
+from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
 import numpy as np
@@ -33,9 +35,6 @@ from ._sections import Sections
 from ._soma import Soma
 
 if TYPE_CHECKING:
-    from collections.abc import Iterable
-    from pathlib import Path
-
     import morphio
     import morphio.mut
 
@@ -286,8 +285,11 @@ class Arbors:
         self, prefix: str | Path, formats: Iterable[str] | None = None, soma: Soma | None = None
     ) -> list[Path]:
         """Writes the arbors as MorphIO files ``<prefix>.h5``, ``<prefix>.swc`` and ``<prefix>.asc`` (or the
-        ``formats`` asked for), and returns their paths. See :func:`smorph._morphio.write_morphio` for what each
-        format takes.
+        ``formats`` asked for), and returns their paths.
+
+        Without ``formats``, every format MorphIO can write for this morphology is written: a single-point soma has
+        no HDF5 or ASC file, as those need a contour. SWC is written without unifurcations, which MorphIO does not
+        write.
 
         Raises:
             ImportError: MorphIO is not installed (``pip install "smorph[morphio]"``).

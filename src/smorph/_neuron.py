@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from collections.abc import Iterable
 from functools import cached_property
 from pathlib import Path
 from types import TracebackType
@@ -15,8 +16,6 @@ from ._soma import Soma
 from ._spines import Spines
 
 if TYPE_CHECKING:
-    from collections.abc import Iterable
-
     import morphio
     import morphio.mut
 

@@ -21,6 +21,7 @@ How the datasets map to MorphIO:
 
 from __future__ import annotations
 
+from collections.abc import Iterable
 from pathlib import Path
 from typing import TYPE_CHECKING
 
@@ -29,8 +30,6 @@ import numpy as np
 from ._io import FormatError
 
 if TYPE_CHECKING:
-    from collections.abc import Iterable
-
     import morphio
     import morphio.mut
 
