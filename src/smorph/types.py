@@ -1,4 +1,6 @@
-"""The section types of the arbors (``structure[:, 1]``) and the arbor types.
+"""The coded values of the format: the section types of the arbors (``structure[:, 1]``) and the arbor types, the
+profile status of the samples of the arbors, the regions of the spines, the spine types and the reasons of
+invalidity.
 
 :class:`SectionType` is an ``IntEnum``: its members are equal to the codes of the file, so they compare
 with the arrays directly (``arbors.section_types == SectionType.AXON``). The type of an arbor is the
@@ -8,16 +10,39 @@ known type: a valid type of a section and of an arbor.
 
 The soma code (``SectionType.SOMA``) only describes row 0 of ``structure``, the soma (its samples are the soma
 contour). The soma is not a section of the arbors, so a function that takes a type rejects it.
+
+:class:`ProfileStatus` and :class:`Region` are ``IntEnum`` too, equal to the codes of ``profile_status`` and of the
+regions of the spines. The spine types and the reasons of invalidity are tuples of names by code, the defaults for a
+file without the attributes that name them.
 """
 
 from __future__ import annotations
 
-from collections.abc import Iterable
+from collections.abc import Iterable, Mapping, Sequence
 from enum import IntEnum
 
 import numpy as np
 
-__all__ = ["ARBOR_TYPES", "DENDRITES", "SECTION_TYPES", "SectionType", "TypeArgument"]
+__all__ = [
+    "ARBOR_TYPES",
+    "BASE",
+    "DENDRITES",
+    "HEAD",
+    "INTERPOLATED",
+    "INVALIDITY_NAMES",
+    "MEASURED",
+    "NECK",
+    "NO_PROFILE",
+    "REGION_NAMES",
+    "SECTION_TYPES",
+    "SPINE_TYPES",
+    "SPINE_TYPE_LETTERS",
+    "UNDEFINED",
+    "ProfileStatus",
+    "Region",
+    "SectionType",
+    "TypeArgument",
+]
 
 
 class SectionType(IntEnum):
@@ -99,3 +124,82 @@ DENDRITES = (SectionType.BASAL_DENDRITE, SectionType.APICAL_DENDRITE)
 #: What a ``type`` argument accepts, ``None`` (every type), a :class:`SectionType`, its code, its name,
 #: or a collection of them.
 TypeArgument = SectionType | int | np.integer | str | Iterable[SectionType | int | np.integer | str] | None
+
+
+def _name_of(names: Mapping[int, str] | Sequence[str], code: int) -> str:
+    """The name of a code, from ``names`` (a mapping or a tuple by code), or ``type_<code>`` for a code that is not
+    named."""
+    code = int(code)
+    if isinstance(names, Mapping):
+        return names.get(code, f"type_{code}")
+    return names[code] if 0 <= code < len(names) else f"type_{code}"
+
+
+# The profiles of the arbors ---------------------------------------------------------------------------------------
+
+
+class ProfileStatus(IntEnum):
+    """The code of ``/morphology/detail/arbors/profile_status``: whether a sample has a cross-section profile."""
+
+    #: A sample without a profile, NaN in ``profiles``, ``ellipses`` and ``perimeter`` (code 0).
+    NO_PROFILE = 0
+    #: A measured profile (code 1).
+    MEASURED = 1
+    #: A profile interpolated from its neighbours (code 2).
+    INTERPOLATED = 2
+
+
+#: A sample without a profile (:attr:`ProfileStatus.NO_PROFILE`).
+NO_PROFILE = ProfileStatus.NO_PROFILE
+#: A sample with a measured profile (:attr:`ProfileStatus.MEASURED`).
+MEASURED = ProfileStatus.MEASURED
+#: A sample with an interpolated profile (:attr:`ProfileStatus.INTERPOLATED`).
+INTERPOLATED = ProfileStatus.INTERPOLATED
+
+
+# The spines ----------------------------------------------------------------------------------------------------------
+
+
+class Region(IntEnum):
+    """The anatomical region of a spine, shared by the sections and the points of ``/spines/morphologies`` and by
+    the regions of ``/spines/meshes``."""
+
+    #: No region (code 0), the type of the placeholder of a spine without data.
+    UNDEFINED = 0
+    #: The base of the spine, on the dendrite (code 1).
+    BASE = 1
+    #: A neck (code 2). A branched spine has several.
+    NECK = 2
+    #: A head (code 3). A branched spine has several.
+    HEAD = 3
+
+
+#: The region of no type (:attr:`Region.UNDEFINED`).
+UNDEFINED = Region.UNDEFINED
+#: The base of a spine (:attr:`Region.BASE`).
+BASE = Region.BASE
+#: A neck of a spine (:attr:`Region.NECK`).
+NECK = Region.NECK
+#: A head of a spine (:attr:`Region.HEAD`).
+HEAD = Region.HEAD
+
+#: The names of the regions, by their code (``Region`` in lower case).
+REGION_NAMES = tuple(member.name.lower() for member in Region)
+
+#: The names of the spine types, by their code.
+SPINE_TYPES = ("undefined", "mushroom", "thin", "branched", "stubby", "filopodium", "slender", "complex")
+#: The letters of the spine types in ``/spines/properties/type``, by the code of the type.
+SPINE_TYPE_LETTERS = ("u", "m", "t", "b", "s", "f", "l", "x")
+
+#: The reasons of invalidity, by their code in ``/spines/properties/invalidity``.
+INVALIDITY_NAMES = (
+    "valid",
+    "no_mesh",
+    "degenerate_mesh",
+    "base_cut_failed",
+    "overlaps_neighbour",
+    "no_profile",
+    "invalid_skeleton",
+    "invalid_placement",
+    "other",
+)

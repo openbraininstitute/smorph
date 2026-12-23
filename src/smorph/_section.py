@@ -11,7 +11,7 @@ from typing import TYPE_CHECKING
 
 import numpy as np
 
-from ._types import SECTION_TYPES, SectionType
+from .types import SECTION_TYPES, SectionType, _name_of
 
 if TYPE_CHECKING:
     from ._arbors import Arbors
@@ -58,7 +58,7 @@ class Section:
     @property
     def type_name(self) -> str:
         """``"undefined"``, ``"axon"``, ``"basal_dendrite"`` or ``"apical_dendrite"``."""
-        return SECTION_TYPES.get(int(self.type), f"type_{int(self.type)}")
+        return _name_of(SECTION_TYPES, self.type)
 
     @property
     def parent(self) -> int:
