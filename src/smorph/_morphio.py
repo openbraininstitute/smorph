@@ -12,12 +12,16 @@ How the datasets map to MorphIO:
 - MorphIO stores the points as float32, as the file does.
 - MorphIO has only the points and the sections. The details of the samples (profiles, ellipses, the
   diameters) and the soma mesh stay on the smorph objects.
+- :func:`write_morphio` writes the morphology with MorphIO, following what each of its formats takes: HDF5 and ASC need
+  a contour soma (three or more points) or none, SWC takes a single-point soma, a contour (written as stacked
+  cylinders) or none, and SWC takes no section with a single child (a copy without those is written).
 - MorphIO does not check the tree: :func:`smorph.validate` reports a section whose parent is not an earlier section
   or whose order is not depth-first (``arbors.sections``).
 """
 
 from __future__ import annotations
 
+from pathlib import Path
 from typing import TYPE_CHECKING
 
 import numpy as np
@@ -25,12 +29,17 @@ import numpy as np
 from ._io import FormatError
 
 if TYPE_CHECKING:
+    from collections.abc import Iterable
+
     import morphio
     import morphio.mut
 
     from ._arbors import Arbors
     from ._soma import Soma
-__all__ = ["require_morphio", "to_morphio"]
+__all__ = ["FORMATS", "require_morphio", "to_morphio", "write_morphio"]
+
+#: The formats MorphIO writes: the suffix of the file.
+FORMATS = ("h5", "swc", "asc")
 
 
 def require_morphio() -> None:
@@ -91,3 +100,45 @@ def to_morphio(
             morphology.append_root_section(level, kind) if parent < 0 else built[parent].append_section(level, kind)
         )
     return morphology if mutable else morphio.Morphology(morphology)
+
+
+def write_morphio(
+    arbors: Arbors, prefix: str | Path, formats: Iterable[str] | None = None, soma: Soma | None = None
+) -> list[Path]:
+    """Writes the morphology of the arbors (and of ``soma``) as MorphIO files ``<prefix>.<format>``, and returns
+    their paths.
+
+    ``formats`` are among ``"h5"``, ``"swc"`` and ``"asc"``. Without ``formats``, every format that MorphIO can
+    write for this morphology is written: a single-point soma has no HDF5 or ASC file, as those need a contour.
+    A SWC file is written from a copy without unifurcations (a section with a single child is merged with it), as
+    MorphIO writes no SWC otherwise.
+
+    Raises:
+        ImportError: MorphIO is not installed (``pip install "smorph[morphio]"``).
+        ValueError: A format is not ``"h5"``, ``"swc"`` or ``"asc"``.
+        FormatError: The soma has two points, or a format is asked for that MorphIO cannot write with this soma.
+    """
+    require_morphio()
+    import morphio.mut
+
+    asked = None if formats is None else list(dict.fromkeys(f.lower().lstrip(".") for f in formats))
+    for name in asked or ():
+        if name not in FORMATS:
+            raise ValueError(f"MorphIO writes {', '.join(FORMATS)}, not {name!r}.")
+    morphology = to_morphio(arbors, mutable=True, soma=soma)
+    single_point = soma is not None and len(soma.points) == 1
+    written: list[Path] = []
+    for name in asked or FORMATS:
+        if single_point and name != "swc":
+            if asked is not None:
+                raise FormatError(f"MorphIO writes a morphology with a single-point soma only as SWC, not {name}.")
+            continue
+        path = Path(f"{prefix}.{name}")
+        if name == "swc":
+            copy = morphio.mut.Morphology(morphology)
+            copy.remove_unifurcations()
+            copy.write(str(path))
+        else:
+            morphology.write(str(path))
+        written.append(path)
+    return written
