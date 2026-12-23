@@ -127,6 +127,31 @@ def test_container_without_spines(tmp_path, files):
         assert n.spines is None and n.arbors is not None
 
 
+@pytest.mark.parametrize("part", ["morph", "smorph"])
+@pytest.mark.parametrize("layout", ["skeleton", "unknown", "dataset"])
+def test_morphology_requires_a_detail_group(files, part, layout):
+    path = files[part]
+    with h5py.File(path, "r+") as f:
+        del f["morphology/detail"]
+        if layout == "unknown":
+            f["morphology"].move("cell", "other")
+        elif layout == "dataset":
+            f["morphology/detail"] = 0
+    with pytest.raises(FormatError, match="/morphology/detail"):
+        smorph.load(path)
+
+
+@pytest.mark.parametrize("soma", [False, True])
+def test_morphology_without_arbors(tmp_path, soma):
+    path = write_morph_file(tmp_path / "x.morph", soma=soma)
+    with h5py.File(path, "r+") as f:
+        del f["morphology/cell"]
+        del f["morphology/detail/arbors"]
+    with smorph.load(path, validate=True) as n:
+        assert n.has_soma == soma
+        assert not n.has_arbors and not n.has_spines
+
+
 def test_morphology_without_soma(tmp_path):
     with smorph.load(write_morph_file(tmp_path / "x.morph", soma=False)) as n:
         assert n.soma is None and n.arbors is not None
