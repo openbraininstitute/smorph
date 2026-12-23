@@ -15,6 +15,8 @@ from ._soma import Soma
 from ._spines import Spines
 
 if TYPE_CHECKING:
+    from collections.abc import Iterable
+
     import morphio
     import morphio.mut
 
@@ -136,6 +138,23 @@ class Neuron:
             FormatError: The soma has two points, or fewer than one: MorphIO takes one point or three or more.
         """
         return None if self.arbors is None else self.arbors.to_morphio(mutable, soma=self.soma)
+
+    def write_morphio_morphology(self, prefix: str | Path, formats: Iterable[str] | None = None) -> list[Path]:
+        """Writes the neuron (its soma and its arbors) as MorphIO files ``<prefix>.h5``, ``<prefix>.swc`` and
+        ``<prefix>.asc``, or the ``formats`` asked for (``"h5"``, ``"swc"``, ``"asc"``), and returns their paths.
+
+        Without ``formats``, every format MorphIO can write for the neuron is written: a single-point soma is
+        written as SWC only, as HDF5 and ASC need a contour. SWC is written without unifurcations, which MorphIO
+        does not write.
+
+        Raises:
+            ImportError: MorphIO is not installed (``pip install "smorph[morphio]"``).
+            ValueError: The neuron has no arbors, or a format is not one MorphIO writes.
+            FormatError: The soma has two points, or MorphIO cannot write a format asked for with this soma.
+        """
+        if self.arbors is None:
+            raise ValueError("The neuron has no arbors: there is no morphology to write.")
+        return self.arbors.write_morphio_morphology(prefix, formats, soma=self.soma)
 
     @cached_property
     def spines(self) -> Spines | None:

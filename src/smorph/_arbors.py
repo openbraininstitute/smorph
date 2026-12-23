@@ -27,12 +27,15 @@ from typing import TYPE_CHECKING, Any
 import numpy as np
 
 from ._group import Group, freeze
-from ._morphio import to_morphio
+from ._morphio import to_morphio, write_morphio
 from ._section import Section
 from ._sections import Sections
 from ._soma import Soma
 
 if TYPE_CHECKING:
+    from collections.abc import Iterable
+    from pathlib import Path
+
     import morphio
     import morphio.mut
 
@@ -278,6 +281,20 @@ class Arbors:
             FormatError: The soma has two points: MorphIO takes one point, or three or more.
         """
         return to_morphio(self, mutable, soma)
+
+    def write_morphio_morphology(
+        self, prefix: str | Path, formats: Iterable[str] | None = None, soma: Soma | None = None
+    ) -> list[Path]:
+        """Writes the arbors as MorphIO files ``<prefix>.h5``, ``<prefix>.swc`` and ``<prefix>.asc`` (or the
+        ``formats`` asked for), and returns their paths. See :func:`smorph._morphio.write_morphio` for what each
+        format takes.
+
+        Raises:
+            ImportError: MorphIO is not installed (``pip install "smorph[morphio]"``).
+            ValueError: A format is not ``"h5"``, ``"swc"`` or ``"asc"``.
+            FormatError: The soma has two points, or MorphIO cannot write a format asked for with this soma.
+        """
+        return write_morphio(self, prefix, formats, soma)
 
     def section_of_branch(self, branch: int) -> int | None:
         """The number of the section of a final skeleton branch (``section_branch == branch``), or ``None``."""
