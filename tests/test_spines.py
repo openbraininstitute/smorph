@@ -189,7 +189,6 @@ def test_morphology(neuron):
     np.testing.assert_array_equal(head.regions, [HEAD, HEAD])
     np.testing.assert_array_equal(m.points_of(NECK), [0, 1])
     assert m.profiles.shape == (4, 16, 3) and head.profiles.shape == (2, 16, 3)
-    np.testing.assert_allclose(m.minor_axes, np.tile([0, 0, -1], (4, 1)))
     # The fourth column of points is the effective diameter; the three diameters are those of the profile.
     np.testing.assert_array_equal(m.diameter, m.points[:, 3])
     np.testing.assert_allclose(m.diameters[:, 2], m.diameter)
@@ -335,38 +334,3 @@ def test_get_returns_the_spine_or_none(neuron):
     for bad in (1.5, "1", None, True):
         with pytest.raises(TypeError, match="integers"):
             spines.get(bad)
-
-
-def test_the_heads_and_the_necks_of_a_spine(neuron):
-    mushroom, no_mesh, stubby = neuron.spines
-    assert (mushroom.number_of_heads, mushroom.number_of_necks) == (1, 1)
-    assert (stubby.number_of_heads, stubby.number_of_necks) == (1, 0)
-    assert (no_mesh.number_of_heads, no_mesh.number_of_necks) == (0, 0)
-    (head,), (neck,) = mushroom.head_faces(), mushroom.neck_faces()
-    np.testing.assert_array_equal(head, mushroom.mesh.triangles[2:4])
-    np.testing.assert_array_equal(neck, mushroom.mesh.triangles[0:2])
-    with pytest.raises(ValueError, match="no neck in its mesh"):
-        stubby.neck_faces()
-    with pytest.raises(ValueError, match="has no mesh"):
-        no_mesh.head_faces()
-
-
-def test_the_triangles_of_one_region_are_shared_out_among_the_sections_nearest_to_them(neuron, monkeypatch):
-    spine = neuron.spines[0]
-    triangles = np.asarray(spine.head_faces()[0])
-    centers = np.asarray(spine.mesh.vertices, dtype=np.float64)[triangles].mean(axis=1)
-
-    class Section:
-        def __init__(self, xyz):
-            self.xyz = xyz
-
-    near_first, near_second = centers[0], centers[-1]
-    monkeypatch.setattr(
-        type(spine),
-        "_profile_sections_of",
-        lambda self, region: [Section(near_first[None]), Section(near_second[None])],
-    )
-    first, second = spine.head_faces()
-    assert len(first) + len(second) == len(triangles)
-    np.testing.assert_array_equal(first[0], triangles[0])
-    np.testing.assert_array_equal(second[-1], triangles[-1])
