@@ -282,7 +282,7 @@ class Arbors:
     def section_stops(self) -> np.ndarray:
         """The row after the last sample of every section."""
         offsets = self.section_offsets
-        return freeze(np.append(offsets[1:], self.number_sample_rows).astype(offsets.dtype))
+        return freeze(np.concatenate((offsets[1:], self.number_sample_rows), axis=None, dtype=offsets.dtype))
 
     def _row(self, section: int) -> int:
         """The row of ``structure`` of a section: its number plus one (row 0 is the soma)."""
