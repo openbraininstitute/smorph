@@ -484,7 +484,7 @@ def _spine_regions(report: _Report, spines: Spines) -> None:
     report.expect(bool(np.isin(types, [0, 1, 2, 3]).all()), "A type of a section of morphologies is not 0, 1, 2 or 3.")
     report.expect(bool(np.isin(regions, [0, 1, 2, 3]).all()), "A region of morphologies/regions is not 0, 1, 2 or 3.")
     starts = structure[:, 0].astype(np.int64)
-    stops = np.append(starts[1:], len(regions))
+    stops = np.concatenate((starts[1:], len(regions)), axis=None, dtype=np.int64)
     counts = np.maximum(stops - starts, 0)
     section_of_point = np.repeat(np.arange(len(structure)), counts)
     if len(section_of_point) == len(regions):

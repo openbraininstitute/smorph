@@ -194,7 +194,7 @@ class SpineMesh:
         self.structure = structure
         #: The names of the types of the regions, by their code.
         self.region_names = tuple(region_names)
-        self._face_offsets = np.append(structure[:, 0], len(triangles)).astype(np.int64)
+        self._face_offsets = np.concatenate((structure[:, 0], len(triangles)), axis=None, dtype=np.int64)
 
     def __repr__(self) -> str:
         return (
@@ -297,7 +297,7 @@ class SpineMeshes:
     @cached_property
     def region_offsets(self) -> np.ndarray:
         """``[S + 1]``: the first row of ``structure`` of every spine, then the number of rows."""
-        return freeze(np.append(self.roots, len(self.structure)).astype(np.int64))
+        return freeze(np.concatenate((self.roots, len(self.structure)), axis=None, dtype=np.int64))
 
     @property
     def has_mesh(self) -> np.ndarray:
@@ -370,13 +370,13 @@ class _Tree:
     @cached_property
     def section_offsets(self) -> np.ndarray:
         """``[S + 1]``: the first section of every spine, then the number of sections."""
-        return freeze(np.append(self.roots, len(self.structure)).astype(np.int64))
+        return freeze(np.concatenate((self.roots, len(self.structure)), axis=None, dtype=np.int64))
 
     @cached_property
     def row_offsets(self) -> np.ndarray:
         """``[S + 1]``: the first row (point) of every spine, then the number of rows."""
         number_rows = self._group.shape(self._rows_dataset)[0]
-        return freeze(np.append(self.structure[self.roots, 0], number_rows).astype(np.int64))
+        return freeze(np.concatenate((self.structure[self.roots, 0], number_rows), axis=None, dtype=np.int64))
 
     def range(self, spine: int) -> tuple[int, int, int, int]:
         """``(first_row, stop_row, first_section, stop_section)`` of a spine."""
@@ -398,7 +398,7 @@ class _SpineSections:
     def __init__(self, structure: np.ndarray, first_row: int, first_section: int, number_rows: int, parent_column: int):
         structure = np.asarray(structure)
         self.starts = (structure[:, 0] - first_row).astype(np.int64)
-        self.stops = np.append(self.starts[1:], number_rows).astype(np.int64)
+        self.stops = np.concatenate((self.starts[1:], number_rows), axis=None, dtype=np.int64)
         parents = structure[:, parent_column].astype(np.int64)
         self.parents = np.where(parents >= 0, parents - first_section, -1)
         #: The type of every section (its region); 0 (undefined) for a tree without types.
