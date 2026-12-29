@@ -67,6 +67,17 @@ packages = ["src/smorph"]
 testpaths = ["tests"]
 pythonpath = [".", "src"]
 
+# The coverage of `tox -e py3xx`. The tests import src/ (pythonpath above); the paths map an installed copy back to it.
+[tool.coverage.paths]
+source = ["src", "*/site-packages"]
+
+[tool.coverage.run]
+branch = true
+
+[tool.coverage.report]
+show_missing = true
+precision = 2
+
 [tool.ruff]
 line-length = 120
 target-version = "py312"
