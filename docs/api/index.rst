@@ -76,6 +76,7 @@ Constants
    DENDRITES
    SECTION_TYPES
    TypeArgument
+   ProfileStatus
    NO_PROFILE
    MEASURED
    INTERPOLATED
@@ -83,6 +84,7 @@ Constants
    SPINE_TYPES
    SPINE_TYPE_LETTERS
    INVALIDITY_NAMES
+   Region
    REGION_NAMES
    UNDEFINED
    BASE

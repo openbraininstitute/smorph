@@ -78,7 +78,7 @@ def _document_constants(app, what, name, obj, options, lines):
     from sphinx.pycode import ModuleAnalyzer
 
     short = name.rpartition(".")[2]
-    for module in ("_arbors", "_io", "_spines", "_types"):
+    for module in ("_arbors", "_io", "_spines", "types"):
         documented = ModuleAnalyzer.for_module(f"smorph.{module}").find_attr_docs()
         if ("", short) in documented:
             lines[:] = documented["", short]

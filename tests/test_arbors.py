@@ -198,3 +198,17 @@ def test_get_returns_the_section_or_none(files):
         for bad in (0.5, "0", None, True):
             with pytest.raises(TypeError, match="integers"):
                 sections.get(bad)
+
+
+def test_the_coded_values_are_in_smorph_types():
+    """The enumerations of the format are in ``smorph.types``, equal to their codes, and re-exported by ``smorph``."""
+    import smorph.types
+
+    assert [int(s) for s in smorph.types.ProfileStatus] == [0, 1, 2]
+    assert [int(r) for r in smorph.types.Region] == [0, 1, 2, 3]
+    assert smorph.types.REGION_NAMES == ("undefined", "base", "neck", "head")
+    assert (smorph.NO_PROFILE, smorph.MEASURED, smorph.INTERPOLATED) == (0, 1, 2)
+    assert (smorph.UNDEFINED, smorph.BASE, smorph.NECK, smorph.HEAD) == (0, 1, 2, 3)
+    assert smorph.HEAD is smorph.Region.HEAD and smorph.MEASURED is smorph.ProfileStatus.MEASURED
+    for name in smorph.types.__all__:
+        assert getattr(smorph, name) is getattr(smorph.types, name)

@@ -47,15 +47,13 @@ from ._group import Group, freeze
 from ._morphio import to_morphio
 from ._section import Section
 from ._sections import Sections
+from .types import ProfileStatus
 
 if TYPE_CHECKING:
     import morphio
     import morphio.mut
 
-__all__ = ["ELLIPSE_COLUMNS", "INTERPOLATED", "MEASURED", "NO_PROFILE", "Arbors"]
-
-#: The values of ``profile_status``.
-NO_PROFILE, MEASURED, INTERPOLATED = 0, 1, 2
+__all__ = ["ELLIPSE_COLUMNS", "Arbors"]
 
 #: The columns of ``ellipses``. The major axis is not stored; it is
 #: ``cos(orientation) normal + sin(orientation) (tangent x normal)``.
@@ -215,13 +213,13 @@ class Arbors:
 
     @property
     def profile_status(self) -> np.ndarray:
-        """uint8 ``[D]``: 0 none, 1 measured, 2 interpolated."""
+        """uint8 ``[D]``: 0 none, 1 measured, 2 interpolated (:class:`~smorph.ProfileStatus`)."""
         return self._read("profile_status")
 
     @cached_property
     def has_profile(self) -> np.ndarray:
         """bool ``[D]``."""
-        return freeze(self.profile_status != NO_PROFILE)
+        return freeze(self.profile_status != ProfileStatus.NO_PROFILE)
 
     @property
     def perimeter(self) -> np.ndarray:
