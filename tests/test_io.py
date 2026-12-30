@@ -66,7 +66,7 @@ def test_two_files_with_the_morphology(files):
     opened = [smorph._io.open_file(files["morph"]), smorph._io.open_file(files["smorph"])]
     try:
         with pytest.raises(FormatError, match="More than one file"):
-            smorph.Neuron(opened)
+            smorph._io.combine(opened)
     finally:
         for f in opened:
             f.file.close()
