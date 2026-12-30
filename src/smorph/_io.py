@@ -152,8 +152,10 @@ def _group(file: h5py.File, name: str, where: str) -> h5py.Group | None:
 
 
 def check_members(file: h5py.File, where: str, neuron: str | None) -> None:
-    """Raises :class:`FormatError` when a group of the file lacks a member of :data:`REQUIRED_MEMBERS`, or when
-    the file has the details of the arbors without the group of the morphology, ``/morphology/<neuron>``."""
+    """Raises :class:`FormatError` if the morphology lacks its ``detail`` group, the arbor details lack
+    ``/morphology/<neuron>``, or a group lacks a member of :data:`REQUIRED_MEMBERS`."""
+    if "morphology" in file and not isinstance(file.get("morphology/detail"), h5py.Group):
+        raise FormatError(f"[ {where} ] has no [ /morphology/detail ] group.")
     if "morphology/detail/arbors" in file:
         if not neuron:
             raise FormatError(

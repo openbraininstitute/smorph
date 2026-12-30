@@ -54,6 +54,8 @@ Lengths are in micrometers.
 ``/morphology``
 ---------------
 
+The ``/morphology/detail`` group is required but may be empty.
+
 .. code-block:: text
 
    /morphology/<neuron>/points                   float64  [N, 4]     x, y, z, effective diameter
